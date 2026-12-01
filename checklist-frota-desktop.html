@@ -1167,7 +1167,7 @@ function htmlManutencaoResumo(resumo, placaClicavel){
    ══════════════════════════════════════════════════════════════════ */
 const AJUDA_FROTA = {
   titulo: 'Checklist Frota',
-  ultimaRevisao: '05/11/2026',
+  ultimaRevisao: '01/12/2026',   // Corrigir KM no resumo da Recuperar e no Painel (admin) (27/11/2026)
   secoes: [
     { id: 'geral', titulo: 'Visão geral', corpo: `
       <p>Registra o checklist diário de cada veículo da frota (Van, Micro Ônibus, Utilitário,
@@ -1192,6 +1192,7 @@ const AJUDA_FROTA = {
         <strong>manutenções estão vencidas</strong> (e em quantos veículos), quantas estão a vencer, quantas
         <strong>OS estão em aberto</strong> (Urgente, Aberta e Em andamento) e quantas são
         <strong>urgentes</strong>. Só conta veículos ativos; as OS aparecem quando terminam de carregar.</li>
+        <li><strong>Administrador:</strong> cada veículo que já tem checklist mostra o botão <strong>Corrigir KM</strong> (ícone de velocímetro, ao lado de editar). Ele corrige o KM do <strong>último checklist</strong> do veículo (o mais recente do dia da última data) e atualiza o Painel.</li>
         <li>Cada veículo é uma <strong>linha com moldura e faixa azul à esquerda</strong>, para separar bem um do outro.</li>
         <li><strong>Cards de resumo</strong> (total + por tipo de veículo) são clicáveis —
         tocar num card filtra a lista abaixo só pro tipo escolhido; tocar em "Total" limpa o
@@ -1275,6 +1276,7 @@ const AJUDA_FROTA = {
       as manutenções vencidas/a vencer e as OS abertas de cada veículo. A manutenção é a situação <em>atual</em> do veículo (calculada com o último
       km registrado), não a de quando o checklist foi feito. A escolha fica lembrada neste aparelho; desmarcando,
       volta a lista completa (com itens, fotos e os botões de editar/corrigir KM/excluir).
+      O <strong>administrador</strong> também vê, em cada linha do resumo, o botão <strong>Corrigir KM</strong> (corrige o KM daquele checklist, igual ao da lista completa).
       Nos dois modos as linhas têm <strong>fundo alternado (zebrado) por veículo</strong>: a cor troca quando muda a placa, e
       vários checklists do mesmo veículo ficam na mesma cor, para não confundir um veículo com o seguinte. No computador a lista usa a <strong>largura toda da tela</strong> (sem as margens laterais grandes),
       sempre com um veículo por linha.</p>
@@ -1345,6 +1347,10 @@ const AJUDA_FROTA = {
         compartilhar um arquivo — problema comum que fazia o link "sumir" ao compartilhar pelo
         celular.</li>
       </ul>
+          <p><strong>Popup da OS (aba Recuperar)</strong>: ao abrir uma OS você pode registrar os <strong>Serviços realizados</strong>
+      (o que foi feito), as <strong>Peças usadas</strong> (peça, quantidade e valor unitário, com o total em peças) e o
+      <strong>Valor total da OS</strong> (peças + mão de obra). «Informar realização — marcar como Concluída» grava tudo e conclui a OS;
+      «Salvar status escolhido» grava também o que você preencheu e o status escolhido.</p>
     ` },
     { id: 'cfg', titulo: 'Config', corpo: `
       <ul>
@@ -2117,6 +2123,7 @@ function desenharRecuperados(){
   else if(recUltimaBusca.checklists.length) renderChecklists(recUltimaBusca.checklists, body);
   else body.innerHTML='<div class="empty"><i class="ti ti-search-off"></i>'+(recUltimaBusca.mensagem||'Nenhum checklist encontrado para esta data')+'</div>';
 }
+function ehAdminRec(){ return (nivelAcesso||sessionStorage.getItem('cv_admin_nivel'))==='admin'; }
 function escRec(t){ return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function placaChaveRec(p){ return String(p||'').toUpperCase().replace(/[^A-Z0-9]/g,''); }
 function dataBRRec(iso){ const m=String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})/); return m?`${m[3]}/${m[2]}/${m[1]}`:String(iso||''); }
@@ -2196,7 +2203,11 @@ function renderResumoRec(busca, body){
         <div style="font-size:12px;color:var(--tx2);margin-top:2px"><i class="ti ti-user" style="font-size:12px"></i> ${escRec(c.motorista||'—')}${c.hora?` · <i class="ti ti-clock" style="font-size:12px"></i> ${escRec(c.hora)}`:''}</div>
         ${htmlManutencaoResumo(res, c.placa)}${htmlOSAbertasRec(c.placa)}
       </div>
-      <div style="font-size:13px;font-weight:600;color:var(--tx);white-space:nowrap">${c.km?Number(c.km).toLocaleString('pt-BR')+' km':'<span style="color:var(--tx3);font-weight:400">sem km</span>'}</div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px">
+        <div style="font-size:13px;font-weight:600;color:var(--tx);white-space:nowrap">${c.km?Number(c.km).toLocaleString('pt-BR')+' km':'<span style="color:var(--tx3);font-weight:400">sem km</span>'}</div>
+        ${ehAdminRec()&&c.id?`<button type="button" class="rec-corrigir-km" onclick="corrigirKmCK('${escRec(c.id)}','${escRec(c.km||'')}')" title="Corrigir o KM deste checklist (administrador)"
+          style="background:none;border:1px solid var(--bd);border-radius:var(--rs);padding:4px 9px;font-size:11px;color:var(--tx2);cursor:pointer;font-family:inherit;white-space:nowrap"><i class="ti ti-gauge"></i> Corrigir KM</button>`:''}
+      </div>
     </div>`;}).join('');
 
   // sem placa informada: mostra quem NÃO fez checklist naquele dia (da frota carregada neste aparelho)
@@ -2273,7 +2284,7 @@ function abrirModalRec(titulo, corpoHtml){
 const STATUS_OS_TODOS=['Urgente','Aberta','Em andamento','Concluída','Cancelada'];
 
 // Observação + peças/produtos destinados à OS: aparecem no popup pra conferir se tudo foi atendido antes de concluir
-function htmlConferenciaOSRec(os){
+function htmlConferenciaOSRec(os, semPecas){
   const moeda=v=>'R$ '+Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2});
   const prods=(os.produtos||[]).filter(p=>p&&(p.produto||'').toString().trim());
   const sub=p=>Number(p.subtotal)||(Number(p.quantidade)||0)*(Number(p.valorUnitario)||0);
@@ -2290,7 +2301,7 @@ function htmlConferenciaOSRec(os){
        <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--tx2);padding-top:6px"><span>Total em peças</span><b>${moeda(totPecas)}</b></div>`
         +(Number(os.valor)?`<div style="display:flex;justify-content:space-between;font-size:12px;color:var(--tx2)"><span>Valor total da OS</span><b>${moeda(os.valor)}</b></div>`:'')
     : `<div style="font-size:12px;color:#92400e">Nenhuma peça/produto registrado nesta OS.</div>`)+`</div>`;
-  return bObs+bPecas;
+  return semPecas ? bObs : bObs+bPecas;
 }
 function abrirAcaoOSRec(linha){
   const os=(osCache||[]).find(o=>String(o.linha)===String(linha));
@@ -2303,23 +2314,79 @@ function abrirAcaoOSRec(linha){
     ${bQuem}
     <div style="font-size:13px;color:var(--tx);margin-bottom:4px">${escRec(os.servico||'')}</div>
     <div style="font-size:12px;color:var(--tx2);margin-bottom:12px">Aberta em ${escRec(os.data||'')}${os.fornecedor?' · '+escRec(os.fornecedor):''} · status atual: <b>${escRec(os.status)}</b></div>
-    ${htmlConferenciaOSRec(os)}
+    ${htmlConferenciaOSRec(os,true)}
+    ${htmlRealizacaoOSRec(os)}
     <div class="lbl">Status</div>
     <select class="inp" id="rec-os-status" style="margin-bottom:12px">${STATUS_OS_TODOS.map(s2=>`<option value="${s2}"${s2===os.status?' selected':''}>${s2}</option>`).join('')}</select>
     <button class="btn-buscar" id="rec-os-concluir" style="width:100%;justify-content:center;margin-bottom:8px"><i class="ti ti-circle-check"></i> Informar realização — marcar como Concluída</button>
     <button class="sbtn" id="rec-os-salvar" style="width:100%;border:1px solid var(--bd);border-radius:var(--rs);padding:10px;margin-bottom:8px"><i class="ti ti-device-floppy"></i> Salvar status escolhido</button>
     <button class="sbtn" onclick="fecharAcaoRec()" style="width:100%;padding:8px">Fechar</button>`);
+  ligarRealizacaoOSRec(os);
   document.getElementById('rec-os-concluir').onclick=()=>salvarStatusOSRec(os,'Concluída');
   document.getElementById('rec-os-salvar').onclick=()=>salvarStatusOSRec(os,document.getElementById('rec-os-status').value);
 }
+
+// ── Serviços realizados + peças usadas (lançados no popup da OS) ──
+function htmlRealizacaoOSRec(os){
+  const cx='background:var(--sf);border:1px solid var(--bd);border-radius:var(--rs);padding:8px 10px;margin-bottom:10px';
+  const rot='font-size:10.5px;font-weight:700;color:var(--tx3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px';
+  return `<div style="${cx}"><div style="${rot}">Serviços realizados</div>
+      <textarea class="inp" id="rec-os-realizado" rows="3" style="width:100%;resize:vertical" placeholder="O que foi feito (ex.: trocado o sensor de combustível e reparada a mangueira de ar)">${escRec(os.servicoRealizado||'')}</textarea>
+      ${os.realizadoPor?`<div style="font-size:11px;color:var(--tx3);margin-top:3px">Último registro: ${escRec(os.realizadoPor)}${os.realizadoEm?' · '+escRec(new Date(os.realizadoEm).toLocaleDateString('pt-BR')):''}</div>`:''}</div>
+    <div style="${cx}"><div style="${rot}">Peças usadas</div>
+      <div id="rec-os-pecas"></div>
+      <button type="button" class="sbtn" id="rec-os-addpeca" style="width:100%;border:1px dashed var(--bd);border-radius:var(--rs);padding:7px;margin:2px 0 6px"><i class="ti ti-plus"></i> Adicionar peça</button>
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--tx2)"><span>Total em peças</span><b id="rec-os-totpecas">R$ 0,00</b></div>
+      <div class="lbl" style="margin-top:8px">Valor total da OS (R$) <span style="font-weight:400;color:var(--tx3)">— peças + mão de obra</span></div>
+      <input class="inp" type="number" step="0.01" id="rec-os-valor" value="${Number(os.valor)?Number(os.valor):''}" placeholder="opcional"></div>`;
+}
+function linhaPecaRec(p){
+  p=p||{};
+  const d=document.createElement('div'); d.className='rec-peca'; d.style.cssText='display:grid;grid-template-columns:1fr 62px 84px 30px;gap:6px;margin-bottom:6px';
+  d.innerHTML=`<input class="inp rp-prod" placeholder="Peça / produto" value="${escRec(p.produto||'')}"><input class="inp rp-qtd" type="number" step="0.01" min="0" value="${p.quantidade!=null&&p.quantidade!==''?escRec(p.quantidade):1}"><input class="inp rp-val" type="number" step="0.01" min="0" placeholder="R$ unit." value="${p.valorUnitario?escRec(p.valorUnitario):''}"><button type="button" class="sbtn rp-del" title="Remover" style="padding:0">✕</button>`;
+  return d;
+}
+function lerPecasRec(){
+  return [...document.querySelectorAll('#rec-os-pecas .rec-peca')].map(r=>({
+    produto:r.querySelector('.rp-prod').value.trim(), quantidade:parseFloat(r.querySelector('.rp-qtd').value)||0, valorUnitario:parseFloat(r.querySelector('.rp-val').value)||0
+  })).filter(p=>p.produto);
+}
+function ligarRealizacaoOSRec(os){
+  const box=document.getElementById('rec-os-pecas'); if(!box) return;
+  const atualiza=()=>{ const t=lerPecasRec().reduce((a,p)=>a+p.quantidade*p.valorUnitario,0); document.getElementById('rec-os-totpecas').textContent='R$ '+t.toLocaleString('pt-BR',{minimumFractionDigits:2}); };
+  (os.produtos||[]).filter(p=>p&&(p.produto||'').toString().trim()).forEach(p=>box.appendChild(linhaPecaRec(p)));
+  box.addEventListener('input',atualiza);
+  box.addEventListener('click',e=>{ const b=e.target.closest('.rp-del'); if(b){ b.closest('.rec-peca').remove(); atualiza(); } });
+  document.getElementById('rec-os-addpeca').onclick=()=>{ const l=linhaPecaRec(); box.appendChild(l); l.querySelector('.rp-prod').focus(); atualiza(); };
+  atualiza();
+}
+// o que o usuário preencheu em «Serviços realizados / Peças usadas / Valor total» e se isso mudou em relação ao que já estava na OS
+function lerRealizacaoOSRec(os){
+  const servico=(document.getElementById('rec-os-realizado')||{value:''}).value.trim();
+  const pecas=lerPecasRec(), valorTxt=(document.getElementById('rec-os-valor')||{value:''}).value.trim();
+  const antesPecas=(os.produtos||[]).filter(p=>p&&(p.produto||'').toString().trim()).map(p=>[String(p.produto).trim(),Number(p.quantidade)||0,Number(p.valorUnitario)||0].join('|')).join(';');
+  const agoraPecas=pecas.map(p=>[p.produto,p.quantidade,p.valorUnitario].join('|')).join(';');
+  const valor=valorTxt===''?null:parseFloat(valorTxt)||0;
+  const mudou=servico!==(os.servicoRealizado||'').trim()||antesPecas!==agoraPecas||(valor!==null&&valor!==(Number(os.valor)||0));
+  return {servico,pecas,valor,mudou};
+}
 async function salvarStatusOSRec(os, novo){
   if(!cfg.url||!navigator.onLine){ toast('Sem conexão — não foi possível atualizar'); return; }
-  if(novo===os.status){ fecharAcaoRec(); return; }
+  const real=lerRealizacaoOSRec(os);
+  if(real.pecas.some(p=>!(p.quantidade>0))){ toast('Informe a quantidade de cada peça'); return; }
+  if(!real.mudou && novo===os.status){ fecharAcaoRec(); return; }
   try{
-    const r=await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'text/plain'},
-      body:JSON.stringify({action:'atualizarStatusOS',linha:os.linha,status:novo,senha:adminSenha||'',usuario:usuarioGoogle})});
+    // sem mudança em serviços/peças: só o status (como sempre foi); com mudança: grava serviços realizados + peças + status
+    const corpo=real.mudou
+      ? {action:'registrarRealizacaoOS',linha:os.linha,status:novo,servicoRealizado:real.servico,produtos:real.pecas,valor:real.valor,senha:adminSenha||'',usuario:usuarioGoogle}
+      : {action:'atualizarStatusOS',linha:os.linha,status:novo,senha:adminSenha||'',usuario:usuarioGoogle};
+    const r=await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(corpo)});
     const d=await r.json();
-    if(!d.ok){ toast(d.erro||'Erro ao atualizar status'); return; }
+    if(!d.ok){ toast(d.erro||'Erro ao atualizar'); return; }
+    if(real.mudou){
+      os.servicoRealizado=real.servico; os.produtos=real.pecas.map(p=>({produto:p.produto,quantidade:p.quantidade,valorUnitario:p.valorUnitario,subtotal:p.quantidade*p.valorUnitario}));
+      if(real.valor!==null) os.valor=real.valor; os.realizadoPor=usuarioGoogle||''; os.realizadoEm=new Date().toISOString();
+    }
     os.status=novo;
     fecharAcaoRec();
     toast('✓ OS '+os.numero+': '+novo);
@@ -2796,7 +2863,7 @@ async function excluirCK(id, placa){
   }catch(e){ toast('Erro de conexão'); }
 }
 
-async function corrigirKmCK(id, kmAtual){
+async function corrigirKmCK(id, kmAtual, aposCorrigir){
   const novoKm = prompt('Corrigir KM do checklist '+id+':\nKM atual: '+(kmAtual||'não informado')+'\n\nDigite o KM correto:', kmAtual||'');
   if(novoKm===null) return; // cancelou
   const km = Number(novoKm.trim());
@@ -2808,6 +2875,7 @@ async function corrigirKmCK(id, kmAtual){
     const d = await r.json();
     if(d.ok){
       toast('✓ KM corrigido para '+km.toLocaleString('pt-BR')+' km');
+      if(typeof aposCorrigir==='function'){ aposCorrigir(km); return; }   // chamado do Painel: atualiza o Painel em vez de refazer a busca da Recuperar
       const data=document.getElementById('rdt').value;
       if(data) recuperarChecklist();
     } else { toast(d.erro||'Erro ao corrigir KM'); }
@@ -2859,7 +2927,7 @@ async function excluirCK(id, placa){
   }catch(e){ toast('Erro de conexão'); }
 }
 
-async function corrigirKmCK(id, kmAtual){
+async function corrigirKmCK(id, kmAtual, aposCorrigir){
   const novoKm = prompt('Corrigir KM do checklist '+id+':\nKM atual: '+(kmAtual||'não informado')+'\n\nDigite o KM correto:', kmAtual||'');
   if(novoKm===null) return; // cancelou
   const km = Number(novoKm.trim());
@@ -2871,6 +2939,7 @@ async function corrigirKmCK(id, kmAtual){
     const d = await r.json();
     if(d.ok){
       toast('✓ KM corrigido para '+km.toLocaleString('pt-BR')+' km');
+      if(typeof aposCorrigir==='function'){ aposCorrigir(km); return; }   // chamado do Painel: atualiza o Painel em vez de refazer a busca da Recuperar
       const data=document.getElementById('rdt').value;
       if(data) recuperarChecklist();
     } else { toast(d.erro||'Erro ao corrigir KM'); }
@@ -3199,12 +3268,15 @@ function renderDash(){
         ? `<div class="fisb2">${resumo.ultimaData ? 'Último checklist: '+resumo.ultimaData : 'Sem checklist ainda'}${resumo.ultimoMotorista ? ' · '+resumo.ultimoMotorista : ''}${resumo.ultimoKm!=null ? ' · <b>'+Number(resumo.ultimoKm).toLocaleString('pt-BR')+' km</b>' : ''}</div>` : '';
       const alertaManutencao = htmlManutencaoResumo(resumo, v.placa) + htmlOSAbertasRec(v.placa);   // etiquetas clicáveis, igual à tela Recuperar
       d.innerHTML=`<div class="fiic"><i class="ti ${TPI[v.tipo]||'ti-car'}"></i></div><div><div class="fipl">${v.placa}</div><div class="fisb">${v.modelo} · ${v.ano}</div>${infoUltimo}${alertaManutencao}</div>`
+        +(podeEditar && resumo && resumo.ultimaData ? `<button type="button" class="fi-btn" title="Corrigir o KM do último checklist (${escapeAttr(resumo.ultimaData)})" data-corrigir-km-placa="${escapeAttr(v.placa)}"><i class="ti ti-gauge"></i></button>` : '')
         +(podeEditar ? `<button type="button" class="fi-btn" title="Editar veículo" data-editar-placa="${escapeAttr(v.placa)}"><i class="ti ti-edit"></i></button>` : '')
         +`<i class="ti ti-chevron-right fiseta"></i>`;
       d.addEventListener('click',(e)=>{
-        if(e.target.closest('[data-os-linha],[data-man-tipo],[data-man-emdia]')) return;   // clique numa etiqueta abre a ação dela, não o checklist
+        if(e.target.closest('[data-os-linha],[data-man-tipo],[data-man-emdia],[data-corrigir-km-placa]')) return;   // clique numa etiqueta (ou no botão de KM) abre a ação dela, não o checklist
         abrirChecklistVeiculo(v.placa);
       });
+      const btnKm=d.querySelector('[data-corrigir-km-placa]');
+      if(btnKm) btnKm.addEventListener('click',(e)=>{ e.stopPropagation(); corrigirKmUltimoDoPainel(v.placa); });
       if(podeEditar){
         d.querySelector('[data-editar-placa]').addEventListener('click',(e)=>{
           e.stopPropagation(); // não deixa o clique "vazar" pro clique da linha, que abriria o checklist em vez da edição
@@ -3214,6 +3286,24 @@ function renderDash(){
       lista.appendChild(d);
     });
   });
+}
+
+// Painel (admin): corrige o KM do ÚLTIMO checklist do veículo. O resumo da frota só traz a data do último checklist, então busca
+// os checklists daquele dia (mesma busca da Recuperar), pega o mais recente e reaproveita a correção de KM da Recuperar.
+async function corrigirKmUltimoDoPainel(placa){
+  if(!ehAdminRec()){ toast('Área restrita a administradores'); return; }
+  const res=resumoManutencaoRec(placa);
+  const m=String((res&&res.ultimaData)||'').match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if(!m){ toast('Esse veículo ainda não tem checklist'); return; }
+  if(!cfg.url||!navigator.onLine){ toast('Sem conexão com o servidor'); return; }
+  try{
+    const r=await fetch(cfg.url+'?action=getChecklist&data='+encodeURIComponent(m[3]+'-'+m[2]+'-'+m[1])+'&placa='+encodeURIComponent(placa));
+    const d=await r.json();
+    const cks=((d.encontrado&&d.checklists)||[]).filter(c=>placaChaveRec(c.placa)===placaChaveRec(placa)).sort((a,b)=>String(a.hora||'').localeCompare(String(b.hora||'')));
+    const ck=cks[cks.length-1];
+    if(!ck||!ck.id){ toast('Não achei o último checklist desse veículo'); return; }
+    corrigirKmCK(ck.id, ck.km||'', async ()=>{ try{ await carregarResumoFrota(); }catch(e){} if(painelAbertoRec()) renderDash(); });
+  }catch(e){ toast('Erro de conexão'); }
 }
 
 // Atalho pra quem está logado como admin: edita o veículo direto pela
