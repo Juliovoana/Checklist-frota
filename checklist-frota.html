@@ -674,6 +674,7 @@ button,.ddi,.tab,.stab,.fi-btn{cursor:pointer;touch-action:manipulation;-webkit-
       <div class="subtabs">
         <button class="stab on" onclick="goSubOS('lista',this)"><i class="ti ti-list"></i> Lista de OS</button>
         <button class="stab" onclick="goSubOS('veiculo',this)"><i class="ti ti-bus"></i> Por Veículo</button>
+        <button class="stab" onclick="goSubOS('relatorio',this);abrirRelatorioOS()"><i class="ti ti-report"></i> Relatório</button>
       </div>
 
       <div id="sub-os-lista" class="subscreen on">
@@ -793,6 +794,25 @@ button,.ddi,.tab,.stab,.fi-btn{cursor:pointer;touch-action:manipulation;-webkit-
       </div><!-- /sub-os-lista -->
 
       <!-- Sub-aba: Por Veículo -->
+      <div id="sub-os-relatorio" class="subscreen">
+        <div class="card" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+          <div class="lbl" style="margin:0">Relatório de OS emitidas (PDF para a diretoria)</div>
+          <div class="man-field"><label>Veículo</label><select class="inp" id="rel-os-veiculo" onchange="atualizarResumoRelOS()"></select></div>
+          <div style="display:flex;gap:8px">
+            <div class="man-field" style="flex:1"><label>Período — de</label><input class="inp" type="date" id="rel-os-de" onchange="atualizarResumoRelOS()"></div>
+            <div class="man-field" style="flex:1"><label>até</label><input class="inp" type="date" id="rel-os-ate" onchange="atualizarResumoRelOS()"></div>
+          </div>
+          <div class="man-field"><label>Status</label><select class="inp" id="rel-os-status" onchange="atualizarResumoRelOS()"><option value="">Todos</option><option>Urgente</option><option>Aberta</option><option>Em andamento</option><option>Concluída</option><option>Cancelada</option></select></div>
+          <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--tx)">
+            <label style="display:flex;gap:5px;align-items:center"><input type="checkbox" id="rel-os-obs" checked> Observação</label>
+            <label style="display:flex;gap:5px;align-items:center"><input type="checkbox" id="rel-os-prod" checked> Produtos / peças</label>
+            <label style="display:flex;gap:5px;align-items:center"><input type="checkbox" id="rel-os-real" checked> Serviços realizados</label>
+          </div>
+          <div id="rel-os-resumo" style="font-size:12.5px;color:var(--tx2)"></div>
+          <button class="btn-buscar" id="rel-os-gerar" style="width:100%;justify-content:center" onclick="gerarPdfRelatorioOS()"><i class="ti ti-file-type-pdf"></i> Gerar PDF</button>
+        </div>
+      </div>
+
       <div id="sub-os-veiculo" class="subscreen">
         <div class="card" style="padding:12px 16px;display:flex;flex-direction:column;gap:8px">
           <div style="font-size:11px;font-weight:700;color:var(--nv);text-transform:uppercase;letter-spacing:.05em;display:flex;align-items:center;gap:5px"><i class="ti ti-bus"></i> Selecione o veículo</div>
@@ -1167,7 +1187,7 @@ function htmlManutencaoResumo(resumo, placaClicavel){
    ══════════════════════════════════════════════════════════════════ */
 const AJUDA_FROTA = {
   titulo: 'Checklist Frota',
-  ultimaRevisao: '01/12/2026',   // Corrigir KM no resumo da Recuperar e no Painel (admin) (27/11/2026)
+  ultimaRevisao: '02/12/2026',   // Corrigir KM no resumo da Recuperar e no Painel (admin) (27/11/2026)
   secoes: [
     { id: 'geral', titulo: 'Visão geral', corpo: `
       <p>Registra o checklist diário de cada veículo da frota (Van, Micro Ônibus, Utilitário,
@@ -1351,6 +1371,9 @@ const AJUDA_FROTA = {
       (o que foi feito), as <strong>Peças usadas</strong> (peça, quantidade e valor unitário, com o total em peças) e o
       <strong>Valor total da OS</strong> (peças + mão de obra). «Informar realização — marcar como Concluída» grava tudo e conclui a OS;
       «Salvar status escolhido» grava também o que você preencheu e o status escolhido.</p>
+          <p><strong>Subaba Relatório</strong>: filtre por <strong>veículo</strong>, <strong>período</strong> e status e gere o <strong>PDF</strong> para a diretoria — em paisagem e compacto,
+      agrupado por veículo, com serviço, observação, serviços realizados, produtos/peças, fornecedor, status, valor e os totais (marque o que quer incluir). Já vem com o mês atual.</p>
+          <p><strong>Impressão da OS já aprovada</strong>: se a OS foi aprovada, o PDF mostra, embaixo do link de aprovação, <strong>quem aprovou e quando</strong> (e o comentário, se houver), e usa o mesmo link dessa aprovação.</p>
     ` },
     { id: 'cfg', titulo: 'Config', corpo: `
       <ul>
@@ -3816,6 +3839,84 @@ function carregarFotoPdf(url){
   });
 }
 
+// ── RELATÓRIO DE OS EMITIDAS (filtro por veículo, período e status; PDF compacto com observação e produtos) ──
+const relOSData=s=>{ const m=String(s||'').match(/^(\d{2})\/(\d{2})\/(\d{4})/); if(m) return m[3]+'-'+m[2]+'-'+m[1]; const i=String(s||'').match(/^\d{4}-\d{2}-\d{2}/); return i?i[0]:''; };
+const relOSChave=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const relOSMoeda=v=>'R$ '+Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const relOSProdutos=o=>(o.produtos||[]).filter(p=>p&&String(p.produto||'').trim());
+const relOSSub=p=>Number(p.subtotal)||(Number(p.quantidade)||0)*(Number(p.valorUnitario)||0);
+// valor da OS: o informado na própria OS; sem ele, a soma das peças
+const relOSValor=o=>Number(o.valor)||relOSProdutos(o).reduce((t,p)=>t+relOSSub(p),0);
+const relOSDataBR=iso=>iso?iso.split('-').reverse().join('/'):'';
+async function abrirRelatorioOS(){
+  const hoje=new Date(), iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  const de=document.getElementById('rel-os-de'), ate=document.getElementById('rel-os-ate');
+  if(!de.value&&!ate.value){ de.value=iso(new Date(hoje.getFullYear(),hoje.getMonth(),1)); ate.value=iso(hoje); }   // padrão: mês atual
+  if(!osCache.length) await carregarOS();
+  const sel=document.getElementById('rel-os-veiculo'), atual=sel.value, vistos=new Map();
+  (frota||[]).forEach(v=>{ if(v&&v.placa) vistos.set(relOSChave(v.placa), v.placa+(v.modelo?' — '+v.modelo:'')); });
+  osCache.forEach(o=>{ const k=relOSChave(o.veiculo); if(k&&!vistos.has(k)) vistos.set(k, textoVeiculoOS(o)); });
+  sel.innerHTML='<option value="">Todos os veículos</option>'+[...vistos.entries()].sort((a,b)=>a[1].localeCompare(b[1],'pt-BR')).map(([k,t])=>`<option value="${escRec(k)}">${escRec(t)}</option>`).join('');
+  sel.value=atual&&vistos.has(atual)?atual:'';
+  atualizarResumoRelOS();
+}
+function osDoRelatorio(){
+  const k=document.getElementById('rel-os-veiculo').value, de=document.getElementById('rel-os-de').value, ate=document.getElementById('rel-os-ate').value, st=document.getElementById('rel-os-status').value;
+  return osCache.filter(o=>{
+    if(k&&relOSChave(o.veiculo)!==k) return false;
+    if(st&&o.status!==st) return false;
+    const d=relOSData(o.data); if((de||ate)&&!d) return false; if(de&&d<de) return false; if(ate&&d>ate) return false;
+    return true;
+  }).sort((a,b)=>textoVeiculoOS(a).localeCompare(textoVeiculoOS(b),'pt-BR')||relOSData(a.data).localeCompare(relOSData(b.data))||Number(a.numero)-Number(b.numero));
+}
+function atualizarResumoRelOS(){
+  const lista=osDoRelatorio(), el=document.getElementById('rel-os-resumo'), btn=document.getElementById('rel-os-gerar');
+  el.innerHTML=lista.length?`<b>${lista.length}</b> OS no filtro · total <b>${relOSMoeda(lista.reduce((t,o)=>t+relOSValor(o),0))}</b>`:'Nenhuma OS nesse filtro.';
+  btn.disabled=!lista.length;
+}
+async function gerarPdfRelatorioOS(){
+  if(!window.jspdf){ toast('Biblioteca de PDF indisponível (sem internet?)'); return; }
+  toast('Montando o PDF…');
+  try{
+    if(cfg.url&&navigator.onLine) await carregarOS();   // dados atuais
+    await carregarAutoTableRec();
+    const lista=osDoRelatorio(); if(!lista.length){ toast('Nenhuma OS nesse filtro'); atualizarResumoRelOS(); return; }
+    const mostraObs=document.getElementById('rel-os-obs').checked, mostraProd=document.getElementById('rel-os-prod').checked, mostraReal=document.getElementById('rel-os-real').checked;
+    const sel=document.getElementById('rel-os-veiculo'), umVeiculo=!!sel.value, de=document.getElementById('rel-os-de').value, ate=document.getElementById('rel-os-ate').value, st=document.getElementById('rel-os-status').value;
+    const {jsPDF}=window.jspdf, doc=new jsPDF({orientation:'landscape'}), mg=8, W=297;
+    const empresa=(dadosEmpresaCache&&dadosEmpresaCache.RazaoSocial)||'';
+    const umaLinha=t=>String(t||'').trim().replace(/\s*\n+\s*/g,' · ');
+    doc.setFontSize(13); doc.setFont(undefined,'bold'); doc.text('Relatório de Ordens de Serviço', mg, 11);
+    doc.setFontSize(8.5); doc.setFont(undefined,'normal'); doc.setTextColor(90);
+    doc.text([empresa, 'Período: '+(de||ate?(relOSDataBR(de)||'início')+' a '+(relOSDataBR(ate)||'hoje'):'todo'), 'Veículo: '+(umVeiculo?sel.options[sel.selectedIndex].text:'todos'), st?'Status: '+st:'', 'Gerado em '+new Date().toLocaleString('pt-BR')].filter(Boolean).join('  ·  '), mg, 16);
+    const porStatus=['Urgente','Aberta','Em andamento','Concluída','Cancelada'].map(s=>[s,lista.filter(o=>o.status===s).length]).filter(x=>x[1]);
+    const total=lista.reduce((t,o)=>t+relOSValor(o),0), totPecas=lista.reduce((t,o)=>t+relOSProdutos(o).reduce((a,p)=>a+relOSSub(p),0),0);
+    doc.setTextColor(0); doc.setFontSize(9); doc.setFont(undefined,'bold');
+    doc.text(`${lista.length} OS  ·  total ${relOSMoeda(total)}  ·  peças ${relOSMoeda(totPecas)}  ·  ${porStatus.map(x=>x[1]+' '+x[0].toLowerCase()).join(', ')}`, mg, 21);
+    doc.setFont(undefined,'normal');
+    const nCols=5+(mostraProd?1:0), corpo=[];
+    let veicAtual=null;
+    lista.forEach(o=>{
+      const v=textoVeiculoOS(o);
+      if(!umVeiculo&&v!==veicAtual){ veicAtual=v; const doV=lista.filter(x=>textoVeiculoOS(x)===v);
+        corpo.push([{content:`${v}   —   ${doV.length} OS · ${relOSMoeda(doV.reduce((t,x)=>t+relOSValor(x),0))}`, colSpan:nCols, styles:{fillColor:[219,234,254],fontStyle:'bold',textColor:[20,40,70],cellPadding:1}}]); }
+      const detalhe=[umaLinha(o.servico), mostraObs&&umaLinha(o.observacao)?'Obs.: '+umaLinha(o.observacao):'', mostraReal&&umaLinha(o.servicoRealizado)?'Realizado: '+umaLinha(o.servicoRealizado):''].filter(Boolean).join('\n');
+      const linha=[`OS ${o.numero}\n${o.data||''}`, detalhe||'—'];
+      if(mostraProd){ const pr=relOSProdutos(o); linha.push(pr.length?pr.map(p=>`${Number(p.quantidade||0).toLocaleString('pt-BR')} × ${p.produto}${relOSSub(p)?' — '+relOSMoeda(relOSSub(p)):''}`).join('\n'):'—'); }
+      linha.push([o.fornecedor,o.responsavel].filter(Boolean).join('\n')||'—', o.status||'', relOSValor(o)?relOSMoeda(relOSValor(o)):'—');
+      corpo.push(linha);
+    });
+    corpo.push([{content:'TOTAL GERAL',colSpan:nCols-1,styles:{halign:'right',fontStyle:'bold',fillColor:[235,235,235]}},{content:relOSMoeda(total),styles:{fontStyle:'bold',fillColor:[235,235,235],halign:'right'}}]);
+    const head=['OS / data','Serviço · observação · realizado']; if(mostraProd) head.push('Produtos / peças'); head.push('Fornecedor / resp.','Status','Valor');
+    const cols=mostraProd?{0:{cellWidth:20},2:{cellWidth:74},3:{cellWidth:34},4:{cellWidth:20},5:{cellWidth:22,halign:'right'}}:{0:{cellWidth:20},2:{cellWidth:40},3:{cellWidth:22},4:{cellWidth:24,halign:'right'}};
+    doc.autoTable({startY:24, margin:{left:mg,right:mg,bottom:10}, head:[head], body:corpo,
+      styles:{fontSize:7.5,cellPadding:1.1,valign:'top',overflow:'linebreak'}, headStyles:{fillColor:[26,58,92],fontSize:7.5}, columnStyles:cols, rowPageBreak:'avoid'});
+    const n=doc.getNumberOfPages();
+    for(let i=1;i<=n;i++){ doc.setPage(i); doc.setFontSize(7.5); doc.setTextColor(120); doc.text('Página '+i+' de '+n, W-mg, 205, {align:'right'}); }
+    mostrarPopupPdfRec(doc.output('blob'), 'relatorio-os-'+(umVeiculo?sel.value+'-':'')+(de||'inicio')+'-a-'+(ate||'hoje')+'.pdf');
+  }catch(e){ toast('Não consegui gerar o PDF: '+(e.message||e)); }
+}
+
 async function gerarPdfOS(os, modo){
   const inicioGeracao = Date.now(); // pra saber se o toque do usuário ainda vale na hora de compartilhar
   if(typeof jspdf === 'undefined'){ toast('Biblioteca de PDF não carregou — verifique a internet'); return; }
@@ -3994,21 +4095,31 @@ async function gerarPdfOS(os, modo){
   // mesma OS, então não cria token duplicado nem faz sentido esperar só
   // pelo modo "share". Sem internet (ou se a chamada falhar), retorna
   // null e o PDF sai igual, só sem essa caixa.
-  const tokenApr = await gerarTokenAprovacao(os.linha);
+  // se a OS já foi APROVADA, usa o link dessa aprovação (não cria um pendente novo) e mostra quem aprovou, embaixo do link
+  const aprov = await buscarAprovacaoOS(os);
+  const tokenApr = aprov ? aprov.token : await gerarTokenAprovacao(os.linha);
   const linkAprovacao = tokenApr
     ? 'https://www.servirfacil.com.br/aprovacao-os.html?token='+tokenApr
     : '';
 
   if(linkAprovacao){
+    const linhaAprov = aprov ? textoAprovacaoOS(aprov) : '';
+    const linhasAprov = linhaAprov ? doc.splitTextToSize(linhaAprov, 174) : [];
+    const altura = 12.5 + (linhasAprov.length ? linhasAprov.length * 4.4 + 1.2 : 0);
     y += 4;
-    doc.setFillColor(232,244,255);
-    doc.setDrawColor(...azul);
-    doc.roundedRect(14, y-5.5, 182, 12.5, 1.5, 1.5, 'FD');
+    doc.setFillColor(...(aprov ? [232,248,236] : [232,244,255]));
+    doc.setDrawColor(...(aprov ? [30,125,50] : azul));
+    doc.roundedRect(14, y-5.5, 182, altura, 1.5, 1.5, 'FD');
     doc.setTextColor(...azul); doc.setFontSize(9); doc.setFont(undefined,'bold');
-    doc.text('>> TOQUE AQUI PARA APROVAR OU REPROVAR ESTA OS:', 18, y);
+    doc.text(aprov ? 'APROVAÇÃO DESTA OS (toque no link para ver):' : '>> TOQUE AQUI PARA APROVAR OU REPROVAR ESTA OS:', 18, y);
     doc.setFontSize(9); doc.setFont(undefined,'normal');
     doc.textWithLink(linkAprovacao, 18, y+4.8, {url:linkAprovacao});
-    y += 13;
+    if(linhasAprov.length){
+      doc.setTextColor(30,110,45); doc.setFont(undefined,'bold'); doc.setFontSize(9.5);
+      doc.text(linhasAprov, 18, y+9.6);
+      doc.setFont(undefined,'normal');
+    }
+    y += altura + 0.5;
   }
 
   y += 2;
@@ -4030,7 +4141,7 @@ async function gerarPdfOS(os, modo){
     // pra também deixar na legenda do WhatsApp, que ainda ajuda quando
     // o app de destino preserva o texto (nem todos descartam).
     const linkApr = linkAprovacao
-      ? '\n\n👆 *TOQUE AQUI PARA APROVAR OU REPROVAR:*\n'+linkAprovacao
+      ? (aprov ? '\n\n✅ *'+textoAprovacaoOS(aprov)+'*\n'+linkAprovacao : '\n\n👆 *TOQUE AQUI PARA APROVAR OU REPROVAR:*\n'+linkAprovacao)
       : '';
     const valorFmt = os.valor
       ? 'R$ '+Number(os.valor).toLocaleString('pt-BR',{minimumFractionDigits:2}) : '';
@@ -4144,6 +4255,34 @@ function mostrarPopupCompartilharDesktopOS(pdfDoc, nomeArquivo, texto, numero){
   document.getElementById('psosd-wpp').onclick = ()=>{
     window.open('https://wa.me/?text='+encodeURIComponent(texto), '_blank');
   };
+}
+
+/* ── Aprovação já registrada desta OS (usa ações que o Worker já tem: listarOSAprovacao + getLogAprovacao) ── */
+async function chamarWorkerOS(corpo){
+  const r = await fetch(cfg.url, {method:'POST', headers:{'Content-Type':'text/plain'}, body: JSON.stringify(corpo)});
+  return r.json();
+}
+async function buscarAprovacaoOS(os){
+  if(!cfg.url || !os || !os.linha) return null;
+  try{
+    const d = await chamarWorkerOS({action:'listarOSAprovacao'});
+    if(!d || !d.ok) return null;
+    // a resposta mais recente (ignora os pendentes que possam ter sido gerados depois): só vale se for «aprovado»
+    const resp = (d.lista||[]).filter(x => String(x.numero) === String(os.numero) && x.status !== 'pendente')
+      .sort((a,b) => String(b.respondido_em||'').localeCompare(String(a.respondido_em||'')))[0];
+    if(!resp || resp.status !== 'aprovado') return null;
+    let aprovador = resp.aprovador || '', motivo = resp.motivo || '';
+    try{
+      const l = await chamarWorkerOS({action:'getLogAprovacao', token:resp.token});
+      const ult = ((l && l.logs)||[]).filter(x => x.acao === 'aprovado').pop();
+      if(ult){ aprovador = ult.operador && ult.operador !== '—' ? ult.operador : aprovador; motivo = ult.motivo || motivo; }
+    }catch(e){ /* sem o histórico, mostra só a data */ }
+    return { token: resp.token, respondido_em: resp.respondido_em, aprovador, motivo };
+  }catch(e){ return null; }
+}
+function textoAprovacaoOS(a){
+  const q = a.respondido_em ? new Date(a.respondido_em).toLocaleString('pt-BR', {day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit'}) : '';
+  return 'APROVADA' + (a.aprovador ? ' por ' + a.aprovador : '') + (q ? ' em ' + q : '') + (a.motivo ? ' — ' + a.motivo : '');
 }
 
 /* ── Gerar token de aprovação para a OS ──────────────────── */
