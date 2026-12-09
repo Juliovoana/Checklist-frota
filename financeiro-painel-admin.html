@@ -72,7 +72,7 @@
 
   #app{ display:none; }
   .app-shell{ display:flex; min-height:100vh; }
-  .sidebar{ width:232px; flex-shrink:0; background:var(--brand); color:#fff; display:flex; flex-direction:column; padding:24px 16px; position:sticky; top:0; height:100vh; }
+  .sidebar{ width:232px; flex-shrink:0; background:var(--brand); color:#fff; display:flex; flex-direction:column; padding:24px 16px; position:sticky; top:0; height:100vh; overflow-y:auto; }   /* rodapé (Sair/Trocar unidade) alcançável em telas baixas */
   .sidebar-brand{ padding:8px 10px 28px; font-weight:700; font-size:1.1rem; letter-spacing:-.01em; }
   .sidebar-brand small{ display:block; font-weight:400; font-size:.74rem; color:rgba(255,255,255,.55); margin-top:3px; }
   .nav-item{ display:flex; align-items:center; gap:10px; width:100%; text-align:left; background:none; border:none; color:rgba(255,255,255,.72); font-size:.88rem; font-weight:500; padding:10px 12px; border-radius:9px; cursor:pointer; margin-bottom:2px; transition:background .15s, color .15s; }
@@ -456,7 +456,11 @@
         <div class="content-header">
           <h1 id="tituloConteudo">Dashboard</h1>
           <div style="display:flex; gap:8px; align-items:center;">
+            <span id="sincronizarInfo" style="font-size:.72rem; color:var(--muted);"></span>
+            <button type="button" class="btn-ajuda-modulo" id="btnSincronizar" title="Busca de novo no servidor os cadastros, títulos, movimentações e a tela aberta, sem recarregar a página. Shift + clique: também refaz a lista de títulos já pagos.">🔄 Sincronizar dados</button>
             <button type="button" class="btn-ajuda-modulo" id="btnAjudaModulo">❓ Ajuda</button>
+            <button type="button" class="btn-ajuda-modulo" id="btnTrocarUnidadeTopo" style="display:none;" title="Escolher outra unidade de negócio">🔄 Trocar unidade</button>
+            <button type="button" class="btn-ajuda-modulo" id="btnSairTopo" title="Encerra a sessão deste usuário. Depois você pode entrar com outro usuário.">🚪 Sair / trocar usuário</button>
             <span class="operador-pill" id="operadorPill">—</span>
             <span class="agencia-pill" id="agenciaPill">—</span>
           </div>
@@ -685,6 +689,8 @@
                 <option value="financeiro_sub_contas">Sub Contas</option>
                 <option value="servir_feriados_regionais">Feriados Regionais</option>
               </select>
+              <input type="search" id="buscaCadastro" placeholder="🔍 Buscar nesta lista (nome, código, CNPJ/CPF)…" autocomplete="off" style="flex:1; min-width:220px; max-width:460px;">
+              <span class="ext-nota" id="contagemCadastro" style="margin:0;"></span>
               <span style="flex:1;"></span>
               <button class="btn-novo" id="btnNovoCadastro">+ Novo</button>
             </div>
@@ -1076,6 +1082,18 @@
         <div style="margin-top:12px; display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;"><button class="ext-chip" id="btnConcJurosCancelar">Cancelar</button><button class="btn-novo" id="btnConcJurosSalvar">Salvar e marcar o título</button></div></div>
     </div>
   </div>
+  <!-- CADASTRO RÁPIDO DE EVENTO (27/11/2026): aberto pelo «+» do campo Evento no «Classificar…» da Conciliação; grava na tabela `eventos` (a mesma que o rateio busca) -->
+  <div class="modal-lista-overlay" id="modalEventoRapido" style="z-index:120;">
+    <div class="modal-lista" style="max-width:420px;">
+      <div class="modal-lista-head"><h3>Novo evento</h3><button class="drawer-close" id="btnEvrFechar">✕ Fechar</button></div>
+      <div class="modal-lista-body">
+        <div class="field-group"><label>Nº do evento (código usado no rateio)</label><input type="number" id="evr_numero" min="1" step="1" placeholder="Ex.: 2832"></div>
+        <div class="field-group"><label>Nome do evento</label><input type="text" id="evr_nome" placeholder="Ex.: Casamento Fulano e Beltrana" maxlength="200"></div>
+        <p class="ext-nota" id="evr_msg" style="min-height:1.2em; color:var(--danger);"></p>
+        <button class="btn-novo" id="btnEvrSalvar" style="width:100%;">Cadastrar evento</button>
+      </div>
+    </div>
+  </div>
   <div class="modal-lista-overlay" id="modalConcTransf">
     <div class="modal-lista" style="max-width:560px;">
       <div class="modal-lista-head"><h3 id="tituloModalConcTransf">Transferência</h3><button class="drawer-close" id="btnConcTransfFechar">✕</button></div>
@@ -1098,6 +1116,21 @@
     <div class="modal-lista" style="max-width:520px;">
       <div class="modal-lista-head"><h3 id="tituloModalConcRegra">Regra</h3><button class="drawer-close" id="btnConcRegraFechar">✕</button></div>
       <div class="modal-lista-body"><div id="concRegraForm"></div><div style="margin-top:12px;"><button class="btn-novo" id="btnConcRegraOk" style="width:100%;">Salvar regra</button></div></div>
+    </div>
+  </div>
+
+  <div class="modal-lista-overlay" id="modalConcLanc">
+    <div class="modal-lista" style="max-width:520px;">
+      <div class="modal-lista-head"><h3>Corrigir lançamento — conta e data de pagamento</h3><button class="drawer-close" id="btnConcLancFechar">✕ Fechar</button></div>
+      <div class="modal-lista-body"><div id="concLancForm"></div>
+        <div style="margin-top:12px; display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;"><button class="ext-chip" id="btnConcLancCancelar">Fechar</button><button class="btn-novo" id="btnConcLancSalvar">Salvar correção</button></div></div>
+    </div>
+  </div>
+  <div class="modal-lista-overlay" id="modalConcRegraAcao">
+    <div class="modal-lista" style="max-width:440px;">
+      <div class="modal-lista-head"><h3 id="tituloModalConcRegraAcao">Regra</h3><button class="drawer-close" id="btnConcRegraAcaoFechar">✕ Fechar</button></div>
+      <div class="modal-lista-body"><div id="concRegraAcaoInfo" class="ext-nota" style="margin:0;"></div>
+        <div style="margin-top:12px; display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;"><button class="ext-chip" id="btnConcRegraAcaoExcluir" style="color:var(--danger);">🗑 Excluir regra</button><button class="btn-novo" id="btnConcRegraAcaoAlterar">✏️ Alterar regra</button></div></div>
     </div>
   </div>
 
@@ -1272,6 +1305,7 @@
     document.getElementById('agenciaPill').textContent = agenciaNome;
     document.getElementById('operadorPill').textContent = meuEmail;
     document.getElementById('btnTrocarAgencia').style.display = vinculosDoUsuario.length > 1 ? 'flex' : 'none';
+    document.getElementById('btnTrocarUnidadeTopo').style.display = vinculosDoUsuario.length > 1 ? '' : 'none';
     document.getElementById('btnConvidarColaborador').style.display = ehPrincipalAtual ? 'flex' : 'none';
     carregarPodeCadastrarSetor(agenciaId, () => ehPrincipalAtual);
     carregarPersonalizacao();
@@ -1469,6 +1503,9 @@
   });
 
   document.getElementById('btnSair').addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
+  // (30/11/2026) botões também no TOPO da tela (o rodapé do menu lateral pode ficar fora da tela): sair / trocar de usuário e trocar de unidade
+  document.getElementById('btnSairTopo').addEventListener('click', () => document.getElementById('btnSair').click());
+  document.getElementById('btnTrocarUnidadeTopo').addEventListener('click', () => document.getElementById('btnTrocarAgencia').click());
   document.getElementById('btnSairSemAcesso').addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
 
   async function checkSession(){
@@ -1501,6 +1538,7 @@
       btn.classList.add('active');
       document.getElementById('app-panel-' + btn.dataset.appTab).classList.add('active');
       if(btn.dataset.appTab === 'dashboard') renderizarDashboardFinanceiro();
+      if(btn.dataset.appTab === 'titulos') carregarTitulos();   // títulos novos (ex.: gerados direto pelo Estoque) aparecem sem precisar recarregar a página
       if(btn.dataset.appTab === 'extrato') iniciarExtrato();
       if(btn.dataset.appTab === 'conciliacao') iniciarConciliacao();
       if(btn.dataset.appTab === 'protocolos') iniciarProtocolos();
@@ -1714,6 +1752,8 @@
   // =================================================================
   const ordsEstado = { lista: [], aberta: null };
   const ORDS_TIPOS = { recibo: 'Recibo do Staff', extras: 'Extras / RPA', vale_transporte: 'Vale transporte', vale_alimentacao: 'Vale alimentação', folha: 'Folha', encargo: 'Encargo' };
+  // (30/11/2026) nome REAL do tipo de recibo do Staff (gravado na ordem no envio: staff-ordens-tipo-nome.sql); sem o SQL, cai para o tipo técnico («Recibo do Staff»)
+  const ordsNomeTipo = (o) => (o.tipo_recibo_nome && String(o.tipo_recibo_nome).trim()) || ORDS_TIPOS[o.tipo] || o.tipo;
   const ordsStatusHtml = (o) => o.status === 'aceita' ? '✅ Aceita' + (o.aceita_em ? ' em ' + formatarData(String(o.aceita_em).slice(0, 10)) : '') : o.status === 'enviada' ? '⏳ Pendente de aceite' : 'Rascunho (ainda no Staff)';
 
   async function ordsIniciar(){
@@ -1729,7 +1769,7 @@
     document.getElementById('ordsContagem').textContent = `${pend.length} pendente(s) de aceite · ${ordsEstado.lista.length} ordem(ns) enviada(s)`;
     alvo.innerHTML = L.length ? `<div class="ext-tabela-wrap"><table class="ext-tabela"><thead><tr><th>Nº</th><th>Tipo</th><th>Pagar em</th><th>Enviada em</th><th class="num">Itens</th><th class="num">Total</th><th>Situação</th><th></th></tr></thead><tbody>
       ${L.map(o => { const qtd = o.staff_ordens_pagamento_itens && o.staff_ordens_pagamento_itens[0] ? o.staff_ordens_pagamento_itens[0].count : 0;
-        return `<tr><td><strong>#${o.numero}</strong></td><td>${escapeHtml(ORDS_TIPOS[o.tipo] || o.tipo)}${o.descricao ? '<br><small style="color:var(--muted);">' + escapeHtml(o.descricao) + '</small>' : ''}</td><td style="white-space:nowrap;">${formatarData(o.vencimento)}</td><td style="white-space:nowrap;">${o.enviada_em ? formatarData(String(o.enviada_em).slice(0, 10)) : '—'}</td><td class="num">${qtd}</td><td class="num">${formatarMoeda(o.total)}</td><td>${ordsStatusHtml(o)}</td>
+        return `<tr><td><strong>#${o.numero}</strong></td><td><strong>${o.sigiloso ? '🔒 ' : ''}${escapeHtml(ordsNomeTipo(o))}</strong>${(o.recibo_numero || o.descricao) ? '<br><small style="color:var(--muted);">' + escapeHtml([o.recibo_numero ? 'Recibo Nº ' + o.recibo_numero : '', o.descricao || ''].filter(Boolean).join(' · ')) + '</small>' : ''}</td><td style="white-space:nowrap;">${formatarData(o.vencimento)}</td><td style="white-space:nowrap;">${o.enviada_em ? formatarData(String(o.enviada_em).slice(0, 10)) : '—'}</td><td class="num">${qtd}</td><td class="num">${formatarMoeda(o.total)}</td><td>${ordsStatusHtml(o)}</td>
         <td style="white-space:nowrap;"><button class="ext-chip" data-ords-abrir="${o.id}">${o.status === 'enviada' ? 'Ver e aceitar' : 'Ver'}</button></td></tr>`; }).join('')}</tbody></table></div>`
       : '<div class="vazio">' + (so ? 'Nenhuma ordem do Staff pendente de aceite.' : 'Nenhuma ordem enviada pelo Staff.') + '</div>';
     alvo.querySelectorAll('[data-ords-abrir]').forEach(b => b.addEventListener('click', () => ordsAbrir(b.dataset.ordsAbrir)));
@@ -1737,7 +1777,7 @@
 
   async function ordsAbrir(id){
     const o = ordsEstado.lista.find(x => x.id === id); if(!o) return; ordsEstado.aberta = o;
-    document.getElementById('tituloModalOrdemStaff').textContent = `Ordem #${o.numero} — ${ORDS_TIPOS[o.tipo] || o.tipo} · ${formatarMoeda(o.total)}`;
+    document.getElementById('tituloModalOrdemStaff').textContent = `Ordem #${o.numero} — ${ordsNomeTipo(o)} · ${formatarMoeda(o.total)}`;
     document.getElementById('ordsDetalhe').innerHTML = '<div class="vazio">Carregando os itens...</div>'; document.getElementById('ordsAcoes').innerHTML = '';
     document.getElementById('modalOrdemStaff').classList.add('show');
     try{
@@ -1749,7 +1789,11 @@
       // ENVIO PARCIAL (24/11/2026): o Staff define empresa e plano de contas em CADA lançamento (e a conta no envio): nesse caso só o setor e a conta vêm do protocolo
       const itensClass = itens.length > 0 && itens.every(i => i.empresa_id != null && i.plano_de_contas_id != null), algumItemClass = itens.some(i => i.empresa_id != null || i.plano_de_contas_id != null);
       ordsEstado.itensClass = itensClass;
-      const definida = o.setor_id != null && o.id_conta_pagamento != null && (itensClass || (o.empresa_id != null && o.plano_de_contas_id != null));
+      // SETOR por lançamento (26/11/2026): quando todos os itens já trazem o setor do Staff, o aceite não pede um setor único
+      const itensSetor = itens.length > 0 && itens.every(i => i.setor_id != null), algumItemSetor = itens.some(i => i.setor_id != null);
+      ordsEstado.itensSetor = itensSetor;
+      const nomeSetItem = (id) => { const s = (todosSetores || []).find(x => String(x.id) === String(id)); return s ? (s.codigo != null ? s.codigo + ' — ' : '') + s.nome : '—'; };
+      const definida = (o.setor_id != null || itensSetor) && o.id_conta_pagamento != null && (itensClass || (o.empresa_id != null && o.plano_de_contas_id != null));
       const nomeEmpItem = (id) => { const e = (todasEmpresas || []).find(x => String(x.id) === String(id)); return e ? e.nome : '—'; };
       const nomePlItem = (id) => { const pl = (todosPlanosContas || []).find(x => String(x.id) === String(id)); return pl ? (pl.codigo ?? pl.id) + ' — ' + pl.descricao : '—'; };
       // a classificação definida no RECIBO do Staff tem prioridade sobre os padrões lembrados
@@ -1765,17 +1809,22 @@
       document.getElementById('ordsDetalhe').innerHTML = `
         <p class="ext-nota" style="margin:0 0 10px;">Pagar em <strong>${formatarData(o.vencimento)}</strong>${o.competencia ? ' · competência ' + String(o.competencia).slice(5, 7) + '/' + String(o.competencia).slice(0, 4) : ''}${o.evento_padrao ? ' · evento padrão <strong>' + escapeHtml(o.evento_padrao) + '</strong>' : ''}${o.status === 'aceita' ? ` · <strong>${pagos}</strong> de ${itens.length} título(s) já pago(s)` : ''}</p>
         ${o.status === 'enviada' && semEvento ? `<div style="background:#FFF3E0; color:#8A5E12; border-radius:8px; padding:8px 12px; margin-bottom:10px; font-size:.8rem;">⚠️ ${semEvento} item(ns) sem evento do Financeiro. Devolva a ordem ao Staff (ou peça para informar o evento padrão) antes de aceitar.</div>` : ''}
-        <div class="ext-tabela-wrap" style="max-height:34vh; overflow:auto;"><table class="ext-tabela"><thead><tr><th>Favorecido</th><th>Detalhe</th><th>Evento</th>${algumItemClass ? '<th>Empresa</th><th>Plano de contas</th>' : ''}<th class="num">Valor</th>${o.status === 'aceita' ? '<th>Título</th>' : ''}</tr></thead><tbody>
-          ${itens.map(i => { const t = titulos.get(i.titulo_id); return `<tr><td>${escapeHtml(i.pessoa ? (i.pessoa.codigo != null ? i.pessoa.codigo + ' — ' : '') + i.pessoa.nome : '#' + i.pessoa_id)}</td><td>${escapeHtml(i.descricao || '')}</td><td>${escapeHtml(i.evento_codigo || o.evento_padrao || '—')}</td>${algumItemClass ? `<td>${escapeHtml(i.empresa_id != null ? nomeEmpItem(i.empresa_id) : '—')}</td><td>${escapeHtml(i.plano_de_contas_id != null ? nomePlItem(i.plano_de_contas_id) : '—')}</td>` : ''}<td class="num">${formatarMoeda(i.valor)}</td>${o.status === 'aceita' ? `<td>${t ? '#' + escapeHtml(t.codigo ?? t.id) + (t.data_pagamento ? ' · pago ' + formatarData(t.data_pagamento) : ' · em aberto') : '—'}</td>` : ''}</tr>`; }).join('')}
+        <div class="ext-tabela-wrap" style="max-height:34vh; overflow:auto;"><table class="ext-tabela"><thead><tr><th>Favorecido</th><th>Detalhe</th><th>Evento</th>${algumItemClass ? '<th>Empresa</th><th>Plano de contas</th>' : ''}${algumItemSetor ? '<th>Setor</th>' : ''}<th class="num">Valor</th>${o.status === 'aceita' ? '<th>Título</th>' : ''}</tr></thead><tbody>
+          ${itens.map(i => { const t = titulos.get(i.titulo_id); return `<tr><td>${escapeHtml(i.pessoa ? (i.pessoa.codigo != null ? i.pessoa.codigo + ' — ' : '') + i.pessoa.nome : '#' + i.pessoa_id)}</td><td>${escapeHtml(i.descricao || '')}</td><td>${escapeHtml(i.evento_codigo || o.evento_padrao || '—')}</td>${algumItemClass ? `<td>${escapeHtml(i.empresa_id != null ? nomeEmpItem(i.empresa_id) : '—')}</td><td>${escapeHtml(i.plano_de_contas_id != null ? nomePlItem(i.plano_de_contas_id) : '—')}</td>` : ''}${algumItemSetor ? `<td>${escapeHtml(i.setor_id != null ? nomeSetItem(i.setor_id) : '—')}</td>` : ''}<td class="num">${formatarMoeda(i.valor)}</td>${o.status === 'aceita' ? `<td>${t ? '#' + escapeHtml(t.codigo ?? t.id) + (t.data_pagamento ? ' · pago ' + formatarData(t.data_pagamento) : ' · em aberto') : '—'}</td>` : ''}</tr>`; }).join('')}
         </tbody></table></div>
+        <div id="ordsRevisao"></div>
         ${o.status === 'enviada' ? `<h4 style="font-size:.88rem; margin:14px 0 6px;">Classificação dos títulos (rateio 100%)${definida ? ' <span style="font-weight:400; color:var(--muted);">— definida no recibo do Staff; é só conferir e aceitar</span>' : ''}</h4>
         <div class="filtros" style="align-items:flex-end;">
           ${itensClass ? '' : `<label style="font-size:.78rem;">Empresa<br><select id="ords_empresa">${opt(todasEmpresas, par.empresa_id, e => e.nome)}</select></label>`}
-          <label style="font-size:.78rem;">Setor<br><select id="ords_setor">${opt(todosSetores, par.setor_id, s => (s.codigo != null ? s.codigo + ' — ' : '') + s.nome)}</select></label>
+          ${itensSetor ? '' : `<label style="font-size:.78rem;">Setor${algumItemSetor ? ' <span style="font-weight:400; color:var(--muted);">(dos itens sem setor)</span>' : ''}<br><select id="ords_setor">${opt(todosSetores, par.setor_id, s => (s.codigo != null ? s.codigo + ' — ' : '') + s.nome)}</select></label>`}
           ${itensClass ? '' : `<label style="font-size:.78rem;">Plano de contas<br><select id="ords_plano">${opt(todosPlanosContas, par.plano_de_contas_id, pl => (pl.codigo ?? pl.id) + ' — ' + pl.descricao)}</select></label>`}
           <label style="font-size:.78rem;">Conta de pagamento<br><select id="ords_conta">${opt(todasContas, par.id_conta_pagamento, c => c.nome)}</select></label>
         </div>
-        ${itensClass ? '<p class="ext-nota" style="margin-top:6px;">A <strong>empresa</strong> e o <strong>plano de contas</strong> de cada título já vêm definidos pelo Staff em cada lançamento (veja a tabela acima); aqui só confira o setor e a conta de pagamento.</p>' : '<p class="ext-nota" style="margin-top:6px;">As escolhas ficam lembradas para as próximas ordens deste tipo.</p>'}` : ''}`;
+        ${itensClass ? '<p class="ext-nota" style="margin-top:6px;">A <strong>empresa</strong> e o <strong>plano de contas</strong> de cada título já vêm definidos pelo Staff em cada lançamento (veja a tabela acima); aqui só confira ' + (itensSetor ? 'a conta de pagamento (o <strong>setor</strong> também já vem em cada item)' : 'o setor e a conta de pagamento') + '.</p>' : '<p class="ext-nota" style="margin-top:6px;">As escolhas ficam lembradas para as próximas ordens deste tipo.</p>'}` : ''}`;
+      revEstado.ords = null;
+      if(o.status === 'enviada') revMontar('ords', document.getElementById('ordsRevisao'), itens.map(i => ({ chave: `ordem:${o.numero}:${i.id}`,
+        rotulo: i.pessoa ? (i.pessoa.codigo != null ? i.pessoa.codigo + ' — ' : '') + i.pessoa.nome : '#' + i.pessoa_id, sub: i.descricao || '', vencimento: o.vencimento, valor: Number(i.valor), idContaPrevista: null })),
+        () => (document.getElementById('ords_conta') || {}).value);
       const acoes = document.getElementById('ordsAcoes');
       acoes.innerHTML = o.status === 'enviada' ? `<button class="btn-novo" id="ordsAceitar" ${semEvento ? 'disabled' : ''}>Aceitar e gerar ${itens.length} título(s)</button>`
         : o.status === 'aceita' ? '<button class="ext-chip" id="ordsDesfazer" style="color:var(--danger);">Desfazer aceite</button>' : '';
@@ -1785,16 +1834,22 @@
   }
 
   async function ordsAceitar(o, qtd){
-    const ic = !!ordsEstado.itensClass, val = (id) => { const el = document.getElementById(id); return el ? el.value : ''; };
+    const ic = !!ordsEstado.itensClass, isetor = !!ordsEstado.itensSetor, val = (id) => { const el = document.getElementById(id); return el ? el.value : ''; };
     const emp = val('ords_empresa'), set = val('ords_setor'), pla = val('ords_plano'), con = val('ords_conta');
-    if(!set || !con || (!ic && (!emp || !pla))){ alert(ic ? 'Escolha o setor e a conta de pagamento.' : 'Escolha empresa, setor, plano de contas e a conta de pagamento.'); return; }
-    if(!confirm(`Aceitar a ordem #${o.numero} e gerar ${qtd} título(s) a pagar (${formatarMoeda(o.total)}), vencendo em ${formatarData(o.vencimento)}?`)) return;
+    if((!set && !isetor) || !con || (!ic && (!emp || !pla))){ alert(ic ? (isetor ? 'Escolha a conta de pagamento.' : 'Escolha o setor e a conta de pagamento.') : 'Escolha empresa, setor, plano de contas e a conta de pagamento.'); return; }
+    const rev = revColetar('ords');
+    if(rev.erro){ alert(rev.erro); return; }
+    if(!confirm(`Aceitar a ordem #${o.numero} e gerar ${qtd} título(s) a pagar (${formatarMoeda(o.total)}), vencendo em ${formatarData(o.vencimento)}?` + revTextoConfirmacao(rev))) return;
     const btn = document.getElementById('ordsAceitar'); btn.disabled = true; btn.textContent = 'Gerando…';
     try{
-      const { data, error } = await sb.rpc('financeiro_aceitar_ordem_staff', { p_unidade: agenciaId, p_ordem: o.id, p_empresa: emp ? Number(emp) : null, p_setor: Number(set), p_plano: pla ? Number(pla) : null, p_conta: Number(con) });
-      if(error) throw new Error(error.message);
+      const args = { p_unidade: agenciaId, p_ordem: o.id, p_empresa: emp ? Number(emp) : null, p_setor: set ? Number(set) : null, p_plano: pla ? Number(pla) : null, p_conta: Number(con) };
+      const { data, error } = rev.ajustes.length
+        ? await sb.rpc('financeiro_aceitar_ordem_staff_revisado', { ...args, p_ajustes: rev.ajustes })
+        : await sb.rpc('financeiro_aceitar_ordem_staff', args);
+      if(error) throw new Error(rev.ajustes.length ? revErroSemSql(error.message) : error.message);
       await registrarSentinela('financeiro_ordem_staff_aceita', `Aceitou a ordem de pagamento do Staff Nº ${o.numero} (${ORDS_TIPOS[o.tipo] || o.tipo}): ${data.titulos} título(s) a pagar, ${formatarMoeda(data.valor)}`);
-      alert(`Ordem #${o.numero} aceita: ${data.titulos} título(s) a pagar criado(s) (${formatarMoeda(data.valor)}). Eles já estão na aba Títulos.`);
+      alert(`Ordem #${o.numero} aceita: ${data.titulos} título(s) a pagar criado(s) (${formatarMoeda(data.valor)}). Eles já estão na aba Títulos.` + (data.quitados ? `\n${data.quitados} título(s) já quitado(s), ${formatarMoeda(data.valor_quitado)}.` : ''));
+      if(rev.quitados){ try{ invalidarTitulosPagos(); await carregarMovimentacoes(); } catch(e){} }
       document.getElementById('modalOrdemStaff').classList.remove('show');
       await ordsIniciar(); try{ await carregarTitulos(); } catch(e){ /* a lista de títulos recarrega ao abrir a aba */ }
     } catch(e){ alert('Não consegui aceitar: ' + e.message); btn.disabled = false; btn.textContent = `Aceitar e gerar ${qtd} título(s)`; }
@@ -1815,34 +1870,137 @@
   document.getElementById('btnOrdemStaffFechar').addEventListener('click', () => document.getElementById('modalOrdemStaff').classList.remove('show'));
 
   // =================================================================
+  // REVISÃO NO ACEITE (02/12/2026) -- protocolo do Estoque e ordem do Staff: antes de aceitar, título a título, mudar valor, vencimento e conta
+  // e já quitar. Sem mudança nenhuma, o aceite é o de sempre; com mudança, usa as funções *_revisado (financeiro-aceite-com-revisao.sql).
+  // =================================================================
+  const revEstado = {};   // por tela ('prot' | 'ords'): { linhas, contaGeral() }
+  const revNum = (v) => Math.round((Number(v) || 0) * 100) / 100;
+  const revHoje = () => extDataISO(new Date());
+  function revMontar(chaveTela, alvo, linhas, contaGeral){
+    revEstado[chaveTela] = { linhas, contaGeral, alvo };
+    if(!alvo || !linhas.length) return;
+    const nomeConta = (id) => { const c = (todasContas || []).find(x => String(x.id) === String(id)); return c ? c.nome : ''; };
+    const optContas = (rotulo) => `<option value="">${escapeHtml(rotulo)}</option>` + (todasContas || []).map(c => `<option value="${c.id}">${escapeHtml(c.nome)}</option>`).join('');
+    alvo.innerHTML = `<button type="button" class="ext-chip" data-rev="abrir" style="margin-top:10px;">✏️ Revisar valores e pagamento</button>
+      <div data-rev="corpo" style="display:none; margin-top:8px; border:1px solid var(--border); border-radius:8px; padding:8px 10px;">
+        <p class="ext-nota" style="margin:0 0 8px;">Mude só o que precisar. Valor diferente do previsto vira <strong>desconto</strong> ou <strong>acréscimo</strong> no título. Marcando <strong>Quitar</strong>, o título já nasce pago e o lançamento entra no caixa.</p>
+        <div class="filtros" style="align-items:flex-end; margin-bottom:8px;">
+          <label style="font-size:.78rem;">Conta para todos<br><select data-rev="todos-conta">${optContas('— não mudar —')}</select></label>
+          <label style="font-size:.78rem;">Data de pagamento<br><input type="date" data-rev="todos-data" value="${revHoje()}"></label>
+          <label style="font-size:.8rem; display:flex; align-items:center; gap:5px; cursor:pointer;"><input type="checkbox" data-rev="todos-quitar"> Quitar todos</label>
+        </div>
+        <div class="ext-tabela-wrap" style="max-height:38vh; overflow:auto;"><table class="ext-tabela"><thead><tr><th>Título</th><th>Vencimento</th><th class="num">Previsto</th><th class="num">Valor a pagar</th><th>Conta</th><th>Quitar</th><th>Pago em</th></tr></thead><tbody>
+          ${linhas.map((l, i) => `<tr data-rev-linha="${i}"><td>${escapeHtml(l.rotulo)}${l.sub ? '<br><small style="color:var(--muted);">' + escapeHtml(l.sub) + '</small>' : ''}</td>
+            <td><input type="date" data-rev="venc" value="${l.vencimento || ''}" style="width:135px;"></td>
+            <td class="num">${extNum(l.valor)}</td>
+            <td class="num"><input type="number" step="0.01" min="0.01" data-rev="valor" value="${revNum(l.valor).toFixed(2)}" style="width:105px; text-align:right;"><br><small data-rev="dif"></small></td>
+            <td><select data-rev="conta" style="max-width:170px;">${optContas(l.idContaPrevista ? 'prevista: ' + nomeConta(l.idContaPrevista) : (contaGeral ? '— a da ordem —' : '— sem conta —'))}</select></td>
+            <td style="text-align:center;"><input type="checkbox" data-rev="quitar"></td>
+            <td><input type="date" data-rev="data" value="${revHoje()}" disabled style="width:135px;"></td></tr>`).join('')}
+        </tbody></table></div>
+        <div data-rev="resumo" class="ext-nota" style="margin-top:6px;"></div>
+      </div>`;
+    const q = (s) => alvo.querySelector(`[data-rev="${s}"]`), trs = () => [...alvo.querySelectorAll('[data-rev-linha]')];
+    const em = (tr, s) => tr.querySelector(`[data-rev="${s}"]`);
+    const atualizar = () => {
+      let total = 0, quit = 0, vq = 0;
+      trs().forEach(tr => {
+        const l = linhas[Number(tr.dataset.revLinha)], v = revNum(em(tr, 'valor').value), dif = revNum(v - l.valor);
+        em(tr, 'dif').textContent = Math.abs(dif) >= 0.005 ? (dif > 0 ? 'acréscimo ' : 'desconto ') + extNum(Math.abs(dif)) : '';
+        em(tr, 'data').disabled = !em(tr, 'quitar').checked;
+        total += v; if(em(tr, 'quitar').checked){ quit++; vq += v; }
+      });
+      q('resumo').innerHTML = `Total a pagar: <strong>${extNum(total)}</strong>${quit ? ` · <strong>${quit}</strong> título(s) serão <strong>quitados</strong>: ${extNum(vq)}` : ''}`;
+    };
+    q('abrir').addEventListener('click', () => { const c = q('corpo'); c.style.display = c.style.display === 'none' ? 'block' : 'none'; });
+    q('todos-conta').addEventListener('change', () => { trs().forEach(tr => { em(tr, 'conta').value = q('todos-conta').value; }); atualizar(); });
+    q('todos-data').addEventListener('change', () => { trs().forEach(tr => { em(tr, 'data').value = q('todos-data').value; }); atualizar(); });
+    q('todos-quitar').addEventListener('change', () => { trs().forEach(tr => { em(tr, 'quitar').checked = q('todos-quitar').checked; em(tr, 'data').value = q('todos-data').value; }); atualizar(); });
+    alvo.querySelectorAll('[data-rev-linha] input, [data-rev-linha] select').forEach(el => el.addEventListener('input', atualizar));
+    alvo.querySelectorAll('[data-rev-linha] input[type="checkbox"], [data-rev-linha] select').forEach(el => el.addEventListener('change', atualizar));
+    atualizar();
+  }
+  // o que mudou: { ajustes, quitados, valorQuitado, total, erro }
+  function revColetar(chaveTela){
+    const e = revEstado[chaveTela], r = { ajustes: [], quitados: 0, valorQuitado: 0, total: 0, revisados: 0, datas: new Set(), erro: '' };
+    if(!e || !e.alvo) return r;
+    e.alvo.querySelectorAll('[data-rev-linha]').forEach(tr => {
+      const l = e.linhas[Number(tr.dataset.revLinha)], em = (s) => tr.querySelector(`[data-rev="${s}"]`);
+      const valor = revNum(em('valor').value), venc = em('venc').value, conta = em('conta').value, quitar = em('quitar').checked, data = em('data').value;
+      const mudouValor = Math.abs(valor - revNum(l.valor)) >= 0.005, mudouVenc = !!venc && venc !== (l.vencimento || '');
+      r.total += valor;
+      if(!r.erro && !(valor > 0)) r.erro = `Informe um valor maior que zero em «${l.rotulo}».`;
+      if(!r.erro && quitar && !data) r.erro = `Informe a data de pagamento de «${l.rotulo}».`;
+      if(!r.erro && quitar && !(conta || l.idContaPrevista || (e.contaGeral && e.contaGeral()))) r.erro = `Para quitar «${l.rotulo}», escolha a conta de pagamento.`;
+      if(!(mudouValor || mudouVenc || conta || quitar)) return;
+      const a = { chave: l.chave, previsto: revNum(l.valor) };
+      if(mudouValor){ a.valor = valor; r.revisados++; }
+      if(mudouVenc) a.vencimento = venc;
+      if(conta) a.id_conta = Number(conta);
+      if(quitar){ a.data_pagamento = data; r.quitados++; r.valorQuitado += valor; r.datas.add(data); }
+      r.ajustes.push(a);
+    });
+    return r;
+  }
+  function revTextoConfirmacao(r){
+    if(!r.ajustes.length) return '';
+    let t = `\n\nCOM REVISÃO: ${r.ajustes.length} título(s) alterado(s)` + (r.revisados ? `, ${r.revisados} com valor diferente (total a pagar ${extNum(r.total)})` : '') + '.';
+    if(r.quitados){
+      t += `\n${r.quitados} título(s) serão QUITADOS agora (${extNum(r.valorQuitado)}), pagos em ${[...r.datas].sort().map(formatarData).join(', ')}.`;
+      if([...r.datas].some(d => d > revHoje())) t += '\n⚠️ Há data de pagamento no FUTURO.';
+    }
+    return t;
+  }
+  const revErroSemSql = (m) => /does not exist|schema cache|_revisado|financeiro_aplicar_revisao/i.test(m) ? 'rode o financeiro-aceite-com-revisao.sql no Supabase (falta a função de aceite com revisão).' : m;
+
+  // =================================================================
   // PROTOCOLOS DO ESTOQUE -- o Financeiro ACEITA o lote de notas que o Estoque gerou (estoque_protocolos). Ao aceitar, as notas viram TÍTULOS A PAGAR
   // (financeiro-protocolo-estoque.sql: financeiro_aceitar_protocolo_estoque): nota com parcelas = 1 título por parcela; nota sem parcelas = 1 título com o
   // valor total, vencendo na data de entrada; sem valor = não gera. Os títulos entram na operação da compra (origem 'estoque', com o rateio do Estoque).
   // O aceite marca o protocolo como sincronizado (o script do Sicon o ignora e o Estoque não deixa desfazer o protocolo).
   // =================================================================
-  const protEstado = { lista: [], aberto: null };
+  const protEstado = { lista: [], aberto: null, direto: false };   // direto = parâmetro do Estoque «gerar o financeiro direto» (estoque-financeiro-direto.sql)
   function protStatus(p){
+    if(p.aceito_em && p.aceito_modo === 'recebimento') return { chave: 'aceito', html: `✅ Recebimento confirmado em ${formatarData(String(p.aceito_em).slice(0, 10))}` };
     if(p.aceito_em) return { chave: 'aceito', html: `✅ Aceito em ${formatarData(String(p.aceito_em).slice(0, 10))}${p.aceito_modo === 'sem_titulos' ? ' <span class="ext-cod">(sem gerar títulos)</span>' : ''}` };
     if(p.sincronizado_em) return { chave: 'sicon', html: `Levado ao Sicon em ${formatarData(String(p.sincronizado_em).slice(0, 10))}` };
-    return { chave: 'pendente', html: '⏳ Pendente de aceite' };
+    return { chave: 'pendente', html: protEstado.direto ? '⏳ Aguardando confirmação do recebimento' : '⏳ Pendente de aceite' };
   }
   async function iniciarProtocolos(){
     const alvo = document.getElementById('protCorpo'); alvo.innerHTML = '<div class="vazio">Carregando...</div>';
     const { data, error } = await sb.from('estoque_protocolos').select('*').eq('unidade_negocio_id', agenciaId).order('nr_protocolo', { ascending: false }).limit(300);
     if(error){ alvo.innerHTML = '<div class="vazio">' + escapeHtml(error.message) + '</div>'; return; }
     protEstado.lista = (data || []).filter(p => !p.tipo || p.tipo === 'entrada');
+    try{ const rp = await sb.from('estoque_parametros').select('gerar_financeiro_direto').eq('unidade_negocio_id', agenciaId).maybeSingle(); protEstado.direto = !rp.error && !!(rp.data && rp.data.gerar_financeiro_direto); }
+    catch(e){ protEstado.direto = false; }
     protDesenharLista();
   }
   function protDesenharLista(){
     const alvo = document.getElementById('protCorpo'); const so = document.getElementById('protFiltro').value === 'pendentes';
     const L = protEstado.lista.filter(p => !so || protStatus(p).chave === 'pendente');
     const pend = protEstado.lista.filter(p => protStatus(p).chave === 'pendente');
-    document.getElementById('protContagem').textContent = `${pend.length} pendente(s) de aceite · ${protEstado.lista.length} protocolo(s)`;
+    document.getElementById('protContagem').textContent = `${pend.length} pendente(s) de ${protEstado.direto ? 'confirmação de recebimento' : 'aceite'} · ${protEstado.lista.length} protocolo(s)`
+      + (protEstado.direto ? ' · 💲 financeiro direto ligado: os títulos já foram gerados pelo Estoque' : '');
     alvo.innerHTML = L.length ? `<div class="ext-tabela-wrap"><table class="ext-tabela"><thead><tr><th>Nº</th><th>Gerado em</th><th class="num">Notas</th><th class="num">Valor total</th><th>Situação</th><th></th></tr></thead><tbody>
       ${L.map(p => `<tr><td><strong>#${p.nr_protocolo}</strong></td><td>${formatarData(String(p.criado_em).slice(0, 10))}</td><td class="num">${p.qtd_notas}</td><td class="num">${extNum(p.valor_total)}</td><td>${protStatus(p).html}</td>
-        <td style="white-space:nowrap;"><button class="ext-chip" data-prot-abrir="${p.nr_protocolo}">${protStatus(p).chave === 'pendente' ? 'Ver notas e aceitar' : 'Ver notas'}</button></td></tr>`).join('')}</tbody></table></div>`
+        <td style="white-space:nowrap;"><button class="ext-chip" data-prot-abrir="${p.nr_protocolo}">${protStatus(p).chave === 'pendente' ? (protEstado.direto ? 'Ver notas e confirmar recebimento' : 'Ver notas e aceitar') : 'Ver notas'}</button></td></tr>`).join('')}</tbody></table></div>`
       : '<div class="vazio">' + (so ? 'Nenhum protocolo pendente de aceite.' : 'Nenhum protocolo de entrada nesta unidade.') + '</div>';
     alvo.querySelectorAll('[data-prot-abrir]').forEach(b => b.addEventListener('click', () => protAbrir(Number(b.dataset.protAbrir))));
+  }
+  // financeiro direto: quantos títulos esperados do protocolo ainda NÃO existem (o aceite cria só esses, por segurança)
+  async function protTitulosFaltando(nr, linhas, grupos){
+    const esperados = [];   // cada item = chaves aceitas para o mesmo título
+    linhas.filter(l => !l.grupo).forEach(l => {
+      if(l.ps.length) l.ps.forEach(x => esperados.push([`nota${l.n.id}:t${x.id}`, `prot${nr}:t${x.id}`]));
+      else if(l.valor > 0) esperados.push([`prot${nr}:n${l.n.id}`]);
+    });
+    grupos.filter(g => !g.problema).forEach(g => g.parcelas.forEach(x => esperados.push([`nota-g${g.id}:${x.id}`, `prot${nr}:g${g.id}:${x.id}`])));
+    const chaves = esperados.flat(), achadas = new Set();
+    for(const bl of protEmBlocos(chaves, 150)){
+      const r = await sb.from('financeiro_titulos').select('id_registro_na_origem').eq('unidade_negocio_id', agenciaId).eq('origem', 'estoque').in('id_registro_na_origem', bl);
+      (r.data || []).forEach(x => achadas.add(x.id_registro_na_origem));
+    }
+    return esperados.filter(ks => !ks.some(k => achadas.has(k))).length;
   }
   function protEmBlocos(lista, n){ const r = []; for(let i = 0; i < lista.length; i += n) r.push(lista.slice(i, i + n)); return r; }
   async function protAbrir(nr){
@@ -1854,9 +2012,11 @@
     try{
       const [rn, rt] = await Promise.all([
         sb.from('estoque_notas').select('id, numero_nf, nome_fornecedor, cnpj_fornecedor, data_entrada, valor_total, setor_id, evento, plano_contas_id, tipo').eq('unidade_negocio_id', agenciaId).eq('nr_protocolo', nr).eq('tipo', 'entrada').order('data_entrada').order('id').limit(2000),
-        sb.from('estoque_titulos_notas').select('id, estoque_nota_id, numero_titulo, data_vencimento, valor').eq('unidade_negocio_id', agenciaId).eq('nr_protocolo', nr).limit(5000)]);
+        sb.from('estoque_titulos_notas').select('*').eq('unidade_negocio_id', agenciaId).eq('nr_protocolo', nr).limit(5000)]);
       if(rn.error) throw new Error(rn.error.message); if(rt.error) throw new Error(rt.error.message);
       const notas = rn.data || [], parcelas = (rt.data || []).filter(x => Number(x.valor) > 0);
+      // BOLETO UNIDO: notas que o Estoque juntou num pagamento só (sem o SQL novo as consultas falham e a tela fica como antes)
+      const conjuntos = await protCarregarConjuntos(nr);
       // operação da compra (origem 'estoque') e rateio de cada nota, para avisar de rateio incompleto
       const ops = []; for(const bl of protEmBlocos(notas.map(n => String(n.id)), 150)){
         const r = await sb.from('unidade_operacao').select('id, id_registro_na_origem').eq('unidade_negocio_id', agenciaId).eq('origem', 'estoque').in('id_registro_na_origem', bl); (r.data || []).forEach(o => ops.push(o)); }
@@ -1867,58 +2027,123 @@
         const ps = parcelas.filter(x => x.estoque_nota_id === n.id); const soma = ps.reduce((a, x) => a + Number(x.valor), 0);
         const valor = Number(n.valor_total) || 0; const gera = ps.length || (valor > 0 ? 1 : 0);
         const op = opDaNota.get(String(n.id)); const rs = op ? rat.filter(x => x.operacao_id === op) : [];
+        const grupo = conjuntos.daNota.get(n.id) || null;
         const rateio = !op ? 'sem' : (!rs.length || rs.some(x => !x.setor_id || !x.plano_de_contas_id || !x.empresa_id)) ? 'incompleto' : 'ok';
-        return { n, ps, soma, valor, gera, rateio, diverge: ps.length && Math.abs(soma - valor) >= 0.01 };
+        return { n, ps, soma, valor, grupo, gera: grupo ? 0 : gera, rateio, diverge: !grupo && ps.length && Math.abs(soma - valor) >= 0.01 };
       });
-      const tot = { titulos: linhas.reduce((a, l) => a + l.gera, 0), valor: linhas.reduce((a, l) => a + (l.ps.length ? l.soma : l.valor), 0), semParcela: linhas.filter(l => !l.ps.length && l.valor > 0).length,
-                    semValor: linhas.filter(l => !l.ps.length && l.valor <= 0).length, rateio: linhas.filter(l => l.rateio !== 'ok' && l.gera).length, diverge: linhas.filter(l => l.diverge).length };
+      const soltas = linhas.filter(l => !l.grupo), grupos = conjuntos.lista;
+      const tot = { titulos: soltas.reduce((a, l) => a + l.gera, 0) + grupos.reduce((a, g) => a + g.parcelas.length, 0),
+                    valor: soltas.reduce((a, l) => a + (l.ps.length ? l.soma : l.valor), 0) + grupos.reduce((a, g) => a + Number(g.valor_boletos), 0),
+                    semParcela: soltas.filter(l => !l.ps.length && l.valor > 0).length, semValor: soltas.filter(l => !l.ps.length && l.valor <= 0).length,
+                    rateio: linhas.filter(l => l.rateio !== 'ok' && (l.gera || l.grupo)).length, diverge: linhas.filter(l => l.diverge).length };
       protEstado.linhas = linhas; protEstado.tot = tot;
       const st = protStatus(p);
+      const direto = protEstado.direto && st.chave === 'pendente';
+      const faltam = direto ? await protTitulosFaltando(nr, linhas, grupos) : 0;
+      protEstado.faltam = faltam;
       document.getElementById('protDetalhe').innerHTML = `
-        <div class="ext-nota" style="margin:0 0 10px; padding:8px 10px; background:var(--brand-soft); border-radius:8px;">${st.html} · ao aceitar: <strong>${linhas.length} nota(s) → ${tot.titulos} título(s) a pagar, ${extNum(tot.valor)}</strong>
+        <div class="ext-nota" style="margin:0 0 10px; padding:8px 10px; background:var(--brand-soft); border-radius:8px;">${st.html} · ${direto ? `💲 <strong>financeiro direto</strong>: ${linhas.length} nota(s), ${tot.titulos} título(s) previstos, ${extNum(tot.valor)} — os títulos já foram gerados quando o Estoque gravou as parcelas; aqui você só <strong>confirma o recebimento dos documentos</strong>.${faltam ? `<br>• ⚠️ ${faltam} título(s) ainda <strong>não existem</strong> no Financeiro (nota sem parcelas, por exemplo): a confirmação cria só esses.` : ''}` : `ao aceitar: <strong>${linhas.length} nota(s) → ${tot.titulos} título(s) a pagar, ${extNum(tot.valor)}</strong>`}
           ${tot.semParcela ? `<br>• ${tot.semParcela} nota(s) <strong>sem parcelas</strong>: viram 1 título com o valor total, vencendo na data de entrada (à vista).` : ''}
           ${tot.semValor ? `<br>• ${tot.semValor} nota(s) <strong>sem valor</strong>: não geram título.` : ''}
           ${tot.rateio ? `<br>• ${tot.rateio} nota(s) com <strong>rateio incompleto ou sem operação</strong> (setor, plano ou empresa em branco): o título é gerado mesmo assim; complete o rateio depois.` : ''}
           ${tot.diverge ? `<br>• ${tot.diverge} nota(s) em que a <strong>soma das parcelas difere do valor da nota</strong> (vale o valor das parcelas).` : ''}</div>
+        ${protHtmlConjuntos(grupos, nr)}
+        <div id="protRevisao"></div>
         <div class="ext-tabela-wrap" style="max-height:52vh; overflow:auto;"><table class="ext-tabela"><thead><tr><th>NF</th><th>Fornecedor</th><th>Entrada</th><th class="num">Valor da nota</th><th class="num">Parcelas</th><th class="num">Gera</th><th>Rateio</th></tr></thead><tbody>
         ${linhas.map(l => `<tr><td>${escapeHtml(l.n.numero_nf || '#' + l.n.id)}</td><td>${escapeHtml(l.n.nome_fornecedor || '—')}</td><td style="white-space:nowrap;">${l.n.data_entrada ? formatarData(l.n.data_entrada) : '—'}</td><td class="num">${extNum(l.valor)}</td>
-          <td class="num">${l.ps.length ? l.ps.length + ' · ' + extNum(l.soma) + (l.diverge ? ' ⚠️' : '') : '<span class="ext-cod">sem parcelas</span>'}</td><td class="num">${l.gera ? l.gera + ' título(s)' : '<span class="ext-cod">nenhum</span>'}</td>
+          <td class="num">${l.grupo ? '<span class="ext-cod" title="As parcelas desta nota não geram título: vale o boleto unido">boleto unido</span>' : l.ps.length ? l.ps.length + ' · ' + extNum(l.soma) + (l.diverge ? ' ⚠️' : '') : '<span class="ext-cod">sem parcelas</span>'}</td><td class="num">${l.grupo ? '🔗 G' + l.grupo.id : l.gera ? l.gera + ' título(s)' : '<span class="ext-cod">nenhum</span>'}</td>
           <td>${l.rateio === 'ok' ? '✅' : l.rateio === 'sem' ? '<span class="ext-cod" title="A operação será criada com o rateio do cabeçalho da nota">⚠️ sem operação</span>' : '<span class="ext-cod" title="Há linha de rateio sem setor, plano ou empresa">⚠️ incompleto</span>'}</td></tr>`).join('') || '<tr><td colspan="7" class="vazio">Este protocolo não tem notas de entrada.</td></tr>'}</tbody></table></div>`;
+      revEstado.prot = null;
+      if(st.chave === 'pendente' && !direto) revMontar('prot', document.getElementById('protRevisao'), await protLinhasRevisao(nr, linhas, grupos), null);
       const ac = document.getElementById('protAcoes');
-      if(st.chave === 'pendente'){
+      if(st.chave === 'pendente' && direto){
+        ac.innerHTML = `<button class="btn-novo" id="btnProtAceitar" ${!grupos.some(g => g.problema) ? '' : 'disabled'}>✅ Confirmar recebimento dos documentos</button>`;
+        document.getElementById('btnProtAceitar').addEventListener('click', () => protAceitar(nr, true));
+      } else if(st.chave === 'pendente'){
         ac.innerHTML = `<button class="ext-chip" id="btnProtSemTitulos" title="Só marca o protocolo como lançado (para protocolos antigos que já foram lançados por outro meio)">Marcar como já lançado (sem gerar títulos)</button>
-          <button class="btn-novo" id="btnProtAceitar" ${tot.titulos ? '' : 'disabled'}>✅ Aceitar protocolo e gerar ${tot.titulos} título(s)</button>`;
+          <button class="btn-novo" id="btnProtAceitar" ${tot.titulos && !grupos.some(g => g.problema) ? '' : 'disabled'}>✅ Aceitar protocolo e gerar ${tot.titulos} título(s)</button>`;
         document.getElementById('btnProtAceitar').addEventListener('click', () => protAceitar(nr, true));
         document.getElementById('btnProtSemTitulos').addEventListener('click', () => protAceitar(nr, false));
       } else if(st.chave === 'aceito'){
-        ac.innerHTML = `<button class="ext-chip" id="btnProtDesfazer" style="color:var(--danger);">↩️ Desfazer o aceite</button>`;
+        ac.innerHTML = `<button class="ext-chip" id="btnProtDesfazer" style="color:var(--danger);">↩️ ${p.aceito_modo === 'recebimento' ? 'Desfazer a confirmação de recebimento' : 'Desfazer o aceite'}</button>`;
         document.getElementById('btnProtDesfazer').addEventListener('click', () => protDesfazer(nr));
       }
     } catch(e){ document.getElementById('protDetalhe').innerHTML = '<div class="vazio">' + escapeHtml(e.message) + '</div>'; }
   }
+  // os títulos que o aceite VAI gerar, com a mesma chave usada pela função do banco (id_registro_na_origem)
+  async function protLinhasRevisao(nr, linhas, grupos){
+    const rf = await sb.from('financeiro_forma_pagamento').select('id, id_conta').eq('unidade_negocio_id', agenciaId);
+    const contaDaForma = new Map((rf.error ? [] : rf.data || []).map(f => [f.id, f.id_conta]));
+    const out = [];
+    linhas.filter(l => !l.grupo).forEach(l => {
+      const nf = l.n.numero_nf || '#' + l.n.id, forn = l.n.nome_fornecedor || '';
+      if(l.ps.length) [...l.ps].sort((a, b) => String(a.data_vencimento || '').localeCompare(String(b.data_vencimento || '')) || a.id - b.id).forEach((x, i) =>
+        out.push({ chave: `prot${nr}:t${x.id}`, rotulo: x.numero_titulo || `NF ${nf}${l.ps.length > 1 ? ' - parc ' + (i + 1) + '/' + l.ps.length : ''}`, sub: forn, vencimento: x.data_vencimento || l.n.data_entrada || '', valor: Number(x.valor), idContaPrevista: contaDaForma.get(x.forma_pagamento_id) || null }));
+      else if(l.valor > 0) out.push({ chave: `prot${nr}:n${l.n.id}`, rotulo: `NF ${nf} (sem parcelas)`, sub: forn, vencimento: l.n.data_entrada || '', valor: l.valor, idContaPrevista: null });
+    });
+    grupos.filter(g => !g.problema).forEach(g => g.parcelas.forEach((x, i) =>
+      out.push({ chave: `prot${nr}:g${g.id}:${x.id}`, rotulo: x.numero_titulo || `Boleto unido G${g.id}${g.parcelas.length > 1 ? ' - parc ' + (i + 1) + '/' + g.parcelas.length : ''}`, sub: g.fornecedor_nome || '', vencimento: x.data_vencimento, valor: Number(x.valor), idContaPrevista: contaDaForma.get(x.forma_pagamento_id) || null })));
+    return out;
+  }
+  async function protCarregarConjuntos(nr){
+    const vazio = { lista: [], daNota: new Map() };
+    const rn = await sb.from('estoque_notas').select('id, boleto_grupo_id').eq('unidade_negocio_id', agenciaId).eq('nr_protocolo', nr).eq('tipo', 'entrada').not('boleto_grupo_id', 'is', null);
+    if(rn.error || !(rn.data || []).length) return vazio;
+    const ids = [...new Set(rn.data.map(x => x.boleto_grupo_id))];
+    const [rg, rp, rm] = await Promise.all([
+      sb.from('estoque_boleto_grupos').select('*').in('id', ids).order('id'),
+      sb.from('estoque_boleto_parcelas').select('*').in('grupo_id', ids).order('data_vencimento').order('id'),
+      sb.from('estoque_notas').select('id, numero_nf, valor_total, nr_protocolo, tipo, boleto_grupo_id').in('boleto_grupo_id', ids).order('data_entrada').order('id')]);
+    const erro = rg.error || rp.error || rm.error; if(erro) throw new Error(erro.message);
+    const lista = (rg.data || []).map(g => ({ ...g, parcelas: (rp.data || []).filter(p => p.grupo_id === g.id), notas: (rm.data || []).filter(n => n.boleto_grupo_id === g.id) }));
+    lista.forEach(g => {
+      const fora = g.notas.filter(n => n.nr_protocolo !== nr || n.tipo !== 'entrada');
+      const soma = g.notas.reduce((a, n) => a + Number(n.valor_total || 0), 0);
+      const mudou = g.notas.every(n => Number(n.valor_total) > 0) && Math.abs(soma - Number(g.valor_notas)) >= 0.005;
+      g.problema = fora.length ? `nota(s) ${fora.map(n => n.numero_nf || '#' + n.id).join(', ')} fora deste protocolo — o Estoque precisa desfazer o protocolo e gerar de novo com o conjunto completo`
+        : mudou ? `o valor das notas mudou depois da união (era ${extNum(g.valor_notas)}, agora ${extNum(soma)}) — o Estoque precisa refazer a união` : '';
+    });
+    const porId = new Map(lista.map(g => [g.id, g]));
+    return { lista, daNota: new Map(rn.data.map(x => [x.id, porId.get(x.boleto_grupo_id)])) };
+  }
+  function protHtmlConjuntos(grupos, nr){
+    if(!grupos.length) return '';
+    return `<div class="ext-nota" style="margin:0 0 10px; padding:8px 10px; border:1px solid #7FA9E8; border-radius:8px;"><strong>🔗 Boletos unidos</strong> (um título por boleto, rateado entre as notas conforme o valor de cada uma):
+      ${grupos.map(g => { const dif = Number(g.valor_boletos) - Number(g.valor_notas);
+        return `<br>• <strong>G${g.id}</strong> · ${escapeHtml(g.fornecedor_nome || '')} · ${g.notas.map(n => `NF ${escapeHtml(n.numero_nf || '#' + n.id)} (${extNum(n.valor_total)})`).join(' + ')} → ${g.parcelas.map(p => `${formatarData(p.data_vencimento)} ${extNum(p.valor)}`).join(' | ')}`
+          + (Math.abs(dif) >= 0.005 ? ` · <strong>${dif > 0 ? 'acréscimo' : 'desconto'} ${extNum(Math.abs(dif))}</strong>` : '')
+          + (g.observacao ? ` · ${escapeHtml(g.observacao)}` : '')
+          + (g.problema ? `<br><span style="color:var(--danger);">⚠️ G${g.id}: ${escapeHtml(g.problema)}.</span>` : ''); }).join('')}</div>`;
+  }
   async function protAceitar(nr, gerar){
     const tot = protEstado.tot || { titulos: 0, valor: 0 };
-    if(!confirm(gerar ? `Aceitar o protocolo #${nr}?\n\nVão ser gerados ${tot.titulos} título(s) a pagar, no total de ${extNum(tot.valor)}, ligados às operações das compras do Estoque.` : `Marcar o protocolo #${nr} como JÁ LANÇADO, sem gerar nenhum título?\n(Use só para protocolos antigos que já foram lançados por outro meio.)`)) return;
+    const direto = gerar && protEstado.direto;
+    const rev = (gerar && !direto) ? revColetar('prot') : { ajustes: [] };
+    if(rev.erro){ alert(rev.erro); return; }
+    if(!confirm(direto ? `Confirmar o recebimento dos documentos do protocolo #${nr}?\n\nOs títulos a pagar já estão no Financeiro (foram gerados quando o Estoque gravou as parcelas).` + (protEstado.faltam ? `\nSerão criados só os ${protEstado.faltam} título(s) que ainda não existem.` : '\nNenhum título novo será criado.') : gerar ? `Aceitar o protocolo #${nr}?\n\nVão ser gerados ${tot.titulos} título(s) a pagar, no total de ${extNum(tot.valor)}, ligados às operações das compras do Estoque.` + revTextoConfirmacao(rev) : `Marcar o protocolo #${nr} como JÁ LANÇADO, sem gerar nenhum título?\n(Use só para protocolos antigos que já foram lançados por outro meio.)`)) return;
     const btns = ['btnProtAceitar', 'btnProtSemTitulos'].map(id => document.getElementById(id)).filter(Boolean); btns.forEach(b => b.disabled = true);
     try{
-      const { data, error } = await sb.rpc('financeiro_aceitar_protocolo_estoque', { p_unidade: agenciaId, p_nr: nr, p_gerar_titulos: gerar });
-      if(error) throw new Error(/does not exist|schema cache|financeiro_aceitar_protocolo/.test(error.message) ? 'rode o financeiro-protocolo-estoque.sql no Supabase (falta a função de aceite).' : error.message);
-      await registrarSentinela('financeiro_protocolo_aceito', `Aceitou o protocolo #${nr} do Estoque (${gerar ? (data && data.titulos) + ' título(s) gerado(s), ' + extNum(data && data.valor) : 'marcado como lançado, sem títulos'})`);
+      const { data, error } = rev.ajustes.length
+        ? await sb.rpc('financeiro_aceitar_protocolo_estoque_revisado', { p_unidade: agenciaId, p_nr: nr, p_ajustes: rev.ajustes })
+        : await sb.rpc('financeiro_aceitar_protocolo_estoque', { p_unidade: agenciaId, p_nr: nr, p_gerar_titulos: gerar });
+      if(error) throw new Error(rev.ajustes.length ? revErroSemSql(error.message) : /does not exist|schema cache|financeiro_aceitar_protocolo/.test(error.message) ? 'rode o financeiro-protocolo-estoque.sql no Supabase (falta a função de aceite).' : error.message);
+      await registrarSentinela('financeiro_protocolo_aceito', `${direto ? 'Confirmou o recebimento do protocolo' : 'Aceitou o protocolo'} #${nr} do Estoque (${direto ? (data && data.titulos) + ' título(s) criado(s) por segurança; os demais já existiam' : gerar ? (data && data.titulos) + ' título(s) gerado(s), ' + extNum(data && data.valor) : 'marcado como lançado, sem títulos'})`);
       document.getElementById('modalProtocolo').classList.remove('show');
-      if(gerar){ try{ await carregarTitulos(); } catch(e){} }
+      if(gerar){ try{ if(rev.quitados){ invalidarTitulosPagos(); await carregarMovimentacoes(); } await carregarTitulos(); } catch(e){} }
       await iniciarProtocolos();
-      alert(gerar ? `Protocolo #${nr} aceito.\n${data.titulos} título(s) a pagar gerado(s), ${extNum(data.valor)}.` + (data.pessoas_criadas ? `\n${data.pessoas_criadas} fornecedor(es) novo(s) cadastrado(s).` : '') + (data.rateio_incompleto ? `\n${data.rateio_incompleto} nota(s) com rateio incompleto: complete em Títulos.` : '') : `Protocolo #${nr} marcado como lançado.`);
+      alert(direto ? `Recebimento do protocolo #${nr} confirmado.\n${data.titulos ? data.titulos + ' título(s) que faltavam foram criados.' : 'Nenhum título novo: eles já estavam no Financeiro.'}` : gerar ? `Protocolo #${nr} aceito.\n${data.titulos} título(s) a pagar gerado(s), ${extNum(data.valor)}.` + (data.pessoas_criadas ? `\n${data.pessoas_criadas} fornecedor(es) novo(s) cadastrado(s).` : '') + (data.rateio_incompleto ? `\n${data.rateio_incompleto} nota(s) com rateio incompleto: complete em Títulos.` : '') + (data.quitados ? `\n${data.quitados} título(s) já quitado(s), ${extNum(data.valor_quitado)}.` : '') : `Protocolo #${nr} marcado como lançado.`);
     } catch(e){ alert('Não consegui aceitar: ' + e.message); btns.forEach(b => b.disabled = false); }
   }
   async function protDesfazer(nr){
-    if(!confirm(`Desfazer o aceite do protocolo #${nr}?\n\nOs títulos gerados por ele são APAGADOS e o protocolo volta a ficar pendente. Só é possível se nenhum deles foi pago ou baixado.`)) return;
+    const pDesf = protEstado.lista.find(x => x.nr_protocolo === nr), soRecebimento = !!(pDesf && pDesf.aceito_modo === 'recebimento');
+    if(!confirm(soRecebimento ? `Desfazer a confirmação de recebimento do protocolo #${nr}?\n\nO protocolo volta a ficar pendente. Os títulos gerados direto pelo Estoque NÃO são apagados.` : `Desfazer o aceite do protocolo #${nr}?\n\nOs títulos gerados por ele são APAGADOS e o protocolo volta a ficar pendente. Só é possível se nenhum deles foi pago ou baixado.`)) return;
     const { data, error } = await sb.rpc('financeiro_desfazer_aceite_protocolo_estoque', { p_unidade: agenciaId, p_nr: nr });
     if(error){ alert('Não consegui desfazer: ' + error.message); return; }
     await registrarSentinela('financeiro_protocolo_desfeito', `Desfez o aceite do protocolo #${nr} do Estoque (${data && data.titulos_removidos} título(s) removido(s))`);
     document.getElementById('modalProtocolo').classList.remove('show');
     try{ await carregarTitulos(); } catch(e){}
     await iniciarProtocolos();
-    alert(`Aceite desfeito: ${data.titulos_removidos} título(s) removido(s). O protocolo voltou a ficar pendente.`);
+    alert(soRecebimento ? `Confirmação desfeita${data.titulos_removidos ? ' (' + data.titulos_removidos + ' título(s) criado(s) pela confirmação foram removidos)' : ''}. O protocolo voltou a ficar pendente; os títulos do Estoque continuam no Financeiro.` : `Aceite desfeito: ${data.titulos_removidos} título(s) removido(s). O protocolo voltou a ficar pendente.`);
   }
   document.getElementById('protFiltro').addEventListener('change', protDesenharLista);
   document.getElementById('protAtualizar').addEventListener('click', iniciarProtocolos);
@@ -1936,7 +2161,7 @@
   const extNum = v => extFmt.format(Number(v) || 0);
   const extClasseValor = v => Number(v) < -0.004 ? 'ext-neg' : '';
   const EXT_PAGINA = 500;
-  const extEstado = { iniciado: false, de: '', ate: '', fimDados: '', resumo: [], contaId: null, aba: 'dia', dias: [], linhas: [], total: 0, busca: '', diaFiltro: null, grafLib: null, carregando: false };
+  const extEstado = { iniciado: false, de: '', ate: '', fimDados: '', resumo: [], contaId: null, aba: 'mes', dias: [], linhas: [], total: 0, busca: '', diaFiltro: null, grafLib: null, carregando: false };
   function extLerPref(){ try { return localStorage.getItem('fin_extrato_passagem_v1') === '1'; } catch(e){ return false; } }
   function extGravarPref(v){ try { localStorage.setItem('fin_extrato_passagem_v1', v ? '1' : '0'); } catch(e){ /* sem localStorage */ } }
   function extMsg(html){ document.getElementById('extConteudo').innerHTML = '<div class="vazio">' + html + '</div>'; }
@@ -2030,13 +2255,13 @@
           <td class="num"><strong>${extNum(soma('saldo_atual'))}</strong></td><td class="num">${soma('qtd').toLocaleString('pt-BR')}</td></tr></tfoot>
       </table></div>
       <p class="ext-nota">Clique numa conta para ver o dia a dia, o extrato detalhado e os gráficos. Transferências entre contas da própria unidade aparecem como saída de uma e entrada de outra.</p>`;
-    document.querySelectorAll('[data-ext-conta]').forEach(tr => tr.addEventListener('click', () => { extEstado.aba = 'dia'; extEstado.busca = ''; extEstado.diaFiltro = null; extAbrirConta(Number(tr.dataset.extConta)); }));
+    document.querySelectorAll('[data-ext-conta]').forEach(tr => tr.addEventListener('click', () => { extEstado.aba = 'mes'; extEstado.busca = ''; extEstado.diaFiltro = null; extEstado.mesFiltro = null; extAbrirConta(Number(tr.dataset.extConta)); }));
   }
 
   // ---------------- uma conta ----------------
   async function extAbrirConta(id, manterAba){
     extEstado.contaId = id;
-    if(!manterAba){ extEstado.aba = extEstado.aba || 'dia'; }
+    if(!manterAba){ extEstado.aba = extEstado.aba || 'mes'; }
     const r = extEstado.resumo.find(x => x.id_conta === id) || { saldo_anterior: 0, entradas: 0, saidas: 0, qtd: 0, saldo_atual: 0 };
     const c = extConta(id);
     const podeMarcar = !!c && Object.prototype.hasOwnProperty.call(c, 'acompanha_saldo');
@@ -2054,13 +2279,13 @@
       </div>
       <div id="extSaldoBloco"></div>
       <div class="ext-tabs">
-        ${[['dia', 'Dia a dia'], ['det', 'Detalhado'], ['conc', 'Detalhado conciliado'], ['graf', 'Gráficos']].map(([k, t]) => `<button class="ext-tab ${extEstado.aba === k ? 'ativo' : ''}" data-ext-aba="${k}">${t}</button>`).join('')}
+        ${[['mes', 'Mês a mês'], ['dia', 'Dia a dia'], ['det', 'Detalhado'], ['conc', 'Detalhado conciliado'], ['graf', 'Gráficos']].map(([k, t]) => `<button class="ext-tab ${extEstado.aba === k ? 'ativo' : ''}" data-ext-aba="${k}">${t}</button>`).join('')}
       </div>
       <div id="extCorpo"></div>`;
     document.getElementById('extVoltar').addEventListener('click', () => { extEstado.contaId = null; extRenderLista(); });
     const bt = document.getElementById('extTogglePassagem');
     if(bt) bt.addEventListener('click', () => extAlternarPassagem(id));
-    document.querySelectorAll('[data-ext-aba]').forEach(b => b.addEventListener('click', () => { extEstado.aba = b.dataset.extAba; extEstado.diaFiltro = null; extAbrirConta(id, true); }));
+    document.querySelectorAll('[data-ext-aba]').forEach(b => b.addEventListener('click', () => { extEstado.aba = b.dataset.extAba; extEstado.diaFiltro = null; extEstado.mesFiltro = null; extAbrirConta(id, true); }));
     extRenderSaldoBloco(id);
     await extRenderAba();
   }
@@ -2173,21 +2398,22 @@
 
   async function extRenderAba(){
     const corpo = document.getElementById('extCorpo'); if(!corpo) return;
-    if(extEstado.aba === 'dia' || extEstado.aba === 'graf'){
+    if(extEstado.aba === 'dia' || extEstado.aba === 'mes' || extEstado.aba === 'graf'){
       corpo.innerHTML = '<div class="vazio">Carregando...</div>';
       const { data, error } = await sb.rpc('financeiro_extrato_diario', { p_unidade: agenciaId, p_conta: extEstado.contaId, p_de: extEstado.de || null, p_ate: extEstado.ate || null });
       if(error){ corpo.innerHTML = '<div class="vazio">Não consegui carregar: ' + escapeHtml(error.message) + '</div>'; return; }
       extEstado.dias = data || [];
-      if(extEstado.aba === 'dia') extRenderDia(corpo); else await extRenderGraficos(corpo);
+      if(extEstado.aba === 'dia') extRenderDia(corpo); else if(extEstado.aba === 'mes') extRenderMes(corpo); else await extRenderGraficos(corpo);
     } else {
       extEstado.linhas = []; extEstado.total = 0;
       corpo.innerHTML = `
         <div class="filtros"><input type="text" id="extBusca" placeholder="Buscar por histórico ou pessoa..." value="${escapeHtml(extEstado.busca)}" style="min-width:260px;">
-          ${extEstado.diaFiltro ? `<span class="ext-selo">Somente ${formatarData(extEstado.diaFiltro)} <a href="#" id="extLimparDia">(ver o período todo)</a></span>` : ''}</div>
+          ${extEstado.diaFiltro ? `<span class="ext-selo">Somente ${formatarData(extEstado.diaFiltro)} <a href="#" id="extLimparDia">(ver o período todo)</a></span>` : ''}
+          ${extEstado.mesFiltro ? `<span class="ext-selo">Somente ${escapeHtml(extEstado.mesFiltro.rotulo)} <a href="#" id="extLimparDia">(ver o período todo)</a></span>` : ''}</div>
         <div id="extTabelaDet"></div>`;
       let t = null;
       document.getElementById('extBusca').addEventListener('input', e => { clearTimeout(t); t = setTimeout(() => { extEstado.busca = e.target.value.trim(); extCarregarLinhas(true); }, 400); });
-      const lim = document.getElementById('extLimparDia'); if(lim) lim.addEventListener('click', e => { e.preventDefault(); extEstado.diaFiltro = null; extRenderAba(); });
+      const lim = document.getElementById('extLimparDia'); if(lim) lim.addEventListener('click', e => { e.preventDefault(); extEstado.diaFiltro = null; extEstado.mesFiltro = null; extRenderAba(); });
       await extCarregarLinhas(true);
     }
   }
@@ -2204,13 +2430,50 @@
     corpo.querySelectorAll('[data-ext-dia]').forEach(tr => tr.addEventListener('click', () => { extEstado.diaFiltro = tr.dataset.extDia; extEstado.aba = 'det'; extAbrirConta(extEstado.contaId, true); }));
   }
 
+  // (27/11/2026) MÊS A MÊS: sai da mesma consulta do «Dia a dia» (sem SQL novo). Saldo anterior do mês = saldo ANTES do 1º dia com lançamento dele
+  // (saldo do fim do dia − entradas + saídas daquele dia; respeita o «saldo lançado»); saldo atual = saldo do fim do último dia com lançamento do mês.
+  const EXT_MESES_ABREV = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+  function extMesesDe(dias){
+    const por = new Map();
+    (dias || []).forEach(d => {
+      const k = String(d.dia).slice(0, 7);
+      let m = por.get(k);
+      if(!m){ m = { k, ant: Number(d.saldo_fim) - Number(d.entradas) + Number(d.saidas), ent: 0, sai: 0, qtd: 0, atual: 0 }; por.set(k, m); }
+      m.ent += Number(d.entradas); m.sai += Number(d.saidas); m.qtd += Number(d.qtd); m.atual = Number(d.saldo_fim);
+    });
+    return [...por.values()].sort((a, b) => a.k.localeCompare(b.k)).map(m => {
+      const [a, mm] = m.k.split('-').map(Number), ult = new Date(a, mm, 0).getDate();
+      return { ...m, rotulo: EXT_MESES_ABREV[mm - 1] + '/' + a, de: `${m.k}-01`, ate: `${m.k}-${String(ult).padStart(2, '0')}` };
+    });
+  }
+  function extRenderMes(corpo){
+    const asc = extMesesDe(extEstado.dias);
+    if(!asc.length){ corpo.innerHTML = '<div class="vazio">Nenhum lançamento nesta conta no período.</div>'; return; }
+    const desc = extEstado.mesOrdem !== 'asc';                       // padrão: mês mais recente em cima (como no Extratos das contas)
+    const L = desc ? asc.slice().reverse() : asc;
+    const te = asc.reduce((a, m) => a + m.ent, 0), ts = asc.reduce((a, m) => a + m.sai, 0), tq = asc.reduce((a, m) => a + m.qtd, 0);
+    corpo.innerHTML = `<div class="filtros"><button class="ext-chip" id="extMesOrdem" title="Inverte a ordem dos meses">⇅ Ordem: ${desc ? 'mais recente primeiro' : 'mais antigo primeiro'}</button></div>
+      <div class="ext-tabela-wrap"><table class="ext-tabela">
+      <thead><tr><th>Mês</th><th class="num">Saldo anterior</th><th class="num">Entradas</th><th class="num">Saídas</th><th class="num">Saldo atual</th><th class="num">Lanç.</th></tr></thead>
+      <tbody>${L.map(m => `<tr class="ext-linha" data-ext-mes="${m.k}"><td><strong>${m.rotulo}</strong></td><td class="num ${extClasseValor(m.ant)}">${extNum(m.ant)}</td><td class="num">${m.ent ? extNum(m.ent) : ''}</td><td class="num">${m.sai ? extNum(m.sai) : ''}</td><td class="num ${extClasseValor(m.atual)}"><strong>${extNum(m.atual)}</strong></td><td class="num">${m.qtd.toLocaleString('pt-BR')}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td><strong>${asc.length > 1 ? asc.length + ' meses' : '1 mês'} com lançamento</strong></td><td class="num">${extNum(asc[0].ant)}</td><td class="num">${extNum(te)}</td><td class="num">${extNum(ts)}</td><td class="num"><strong>${extNum(asc[asc.length - 1].atual)}</strong></td><td class="num">${tq.toLocaleString('pt-BR')}</td></tr></tfoot>
+    </table></div><p class="ext-nota">Clique num mês para ver os lançamentos dele. Meses sem nenhum lançamento não aparecem (o saldo se mantém).</p>`;
+    document.getElementById('extMesOrdem').addEventListener('click', () => { extEstado.mesOrdem = desc ? 'asc' : 'desc'; extRenderMes(corpo); });
+    corpo.querySelectorAll('[data-ext-mes]').forEach(tr => tr.addEventListener('click', () => {
+      const m = asc.find(x => x.k === tr.dataset.extMes); if(!m) return;
+      // o detalhado do mês respeita o período escolhido no topo (não passa dele)
+      const de = extEstado.de && extEstado.de > m.de ? extEstado.de : m.de, ate = extEstado.ate && extEstado.ate < m.ate ? extEstado.ate : m.ate;
+      extEstado.mesFiltro = { de, ate, rotulo: m.rotulo }; extEstado.diaFiltro = null; extEstado.aba = 'det'; extAbrirConta(extEstado.contaId, true);
+    }));
+  }
+
   async function extBuscarLinhas(de, ate, busca, limite, desloc){
     return sb.rpc('financeiro_extrato_conta', { p_unidade: agenciaId, p_conta: extEstado.contaId, p_de: de || null, p_ate: ate || null, p_busca: busca || null, p_limite: limite, p_deslocamento: desloc });
   }
   async function extCarregarLinhas(reiniciar){
     const alvo = document.getElementById('extTabelaDet'); if(!alvo) return;
     if(reiniciar){ extEstado.linhas = []; extEstado.total = 0; alvo.innerHTML = '<div class="vazio">Carregando...</div>'; }
-    const de = extEstado.diaFiltro || extEstado.de, ate = extEstado.diaFiltro || extEstado.ate;
+    const de = extEstado.diaFiltro || (extEstado.mesFiltro && extEstado.mesFiltro.de) || extEstado.de, ate = extEstado.diaFiltro || (extEstado.mesFiltro && extEstado.mesFiltro.ate) || extEstado.ate;
     const { data, error } = await extBuscarLinhas(de, ate, extEstado.busca, EXT_PAGINA, extEstado.linhas.length);
     if(error){ alert('Não consegui carregar o extrato: ' + error.message); return; }
     extEstado.linhas = extEstado.linhas.concat(data || []);
@@ -2250,7 +2513,7 @@
 
   // ---------------- exportar (Excel e PDF) ----------------
   async function extTodasLinhas(){
-    const de = extEstado.diaFiltro || extEstado.de, ate = extEstado.diaFiltro || extEstado.ate;
+    const de = extEstado.diaFiltro || (extEstado.mesFiltro && extEstado.mesFiltro.de) || extEstado.de, ate = extEstado.diaFiltro || (extEstado.mesFiltro && extEstado.mesFiltro.ate) || extEstado.ate;
     let tudo = [];
     for(;;){
       const { data, error } = await extBuscarLinhas(de, ate, extEstado.busca, 1000, tudo.length);
@@ -2279,6 +2542,7 @@
         if(eD) throw new Error(eD.message);
         const linhas = await extTodasLinhas();
         add('Dia a dia', (dias || []).map(d => ({ Dia: formatarData(d.dia), Lançamentos: Number(d.qtd), Entradas: Number(d.entradas), Saídas: Number(d.saidas), 'Saldo no fim do dia': Number(d.saldo_fim) })), [12, 12, 16, 16, 20]);
+        add('Mês a mês', extMesesDe(dias).reverse().map(m => ({ Mês: m.rotulo, 'Saldo anterior': Number(m.ant.toFixed(2)), Entradas: Number(m.ent.toFixed(2)), Saídas: Number(m.sai.toFixed(2)), 'Saldo atual': Number(m.atual.toFixed(2)), Lançamentos: m.qtd })), [12, 16, 16, 16, 16, 12]);
         add('Lançamentos', linhas.map(l => ({ Data: formatarData(l.data), Histórico: l.historico || '', Pessoa: l.pessoa || '', 'Plano de contas': l.plano || '', Evento: l.evento || '', Setor: l.setor || '', Entrada: l.entrada != null ? Number(l.entrada) : '', Saída: l.saida != null ? Number(l.saida) : '', Saldo: Number(l.saldo) })), [12, 50, 30, 34, 12, 20, 14, 14, 16]);
         nomeArq = 'extrato_' + extNomeConta(extEstado.contaId).replace(/[^\w]+/g, '_').toLowerCase();
       }
@@ -2305,6 +2569,14 @@
           foot: [['Total', extNum(ls.reduce((a, l) => a + Number(l.saldo_anterior), 0)), extNum(ls.reduce((a, l) => a + Number(l.entradas), 0)), extNum(ls.reduce((a, l) => a + Number(l.saidas), 0)), extNum(ls.reduce((a, l) => a + Number(l.saldo_atual), 0)), String(ls.reduce((a, l) => a + Number(l.qtd), 0))]],
           footStyles: { fillColor: [234, 242, 238], textColor: 0 }, columnStyles: { 1: { halign: 'right' }, 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' } } });
         nomeArq = 'extrato_contas';
+      } else if(extEstado.aba === 'mes'){
+        const { data: dias, error } = await sb.rpc('financeiro_extrato_diario', { p_unidade: agenciaId, p_conta: extEstado.contaId, p_de: extEstado.de || null, p_ate: extEstado.ate || null });
+        if(error) throw new Error(error.message);
+        const ms = extMesesDe(dias).reverse();
+        doc.autoTable({ ...estilo, startY: y, head: [['Mês', 'Saldo anterior', 'Entradas', 'Saídas', 'Saldo atual', 'Lanç.']],
+          body: ms.map(m => [m.rotulo, extNum(m.ant), m.ent ? extNum(m.ent) : '', m.sai ? extNum(m.sai) : '', extNum(m.atual), String(m.qtd)]),
+          columnStyles: { 1: { halign: 'right' }, 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' } } });
+        nomeArq = 'extrato_mes_a_mes';
       } else if(extEstado.aba === 'dia' || extEstado.aba === 'graf'){
         const { data: dias, error } = await sb.rpc('financeiro_extrato_diario', { p_unidade: agenciaId, p_conta: extEstado.contaId, p_de: extEstado.de || null, p_ate: extEstado.ate || null });
         if(error) throw new Error(error.message);
@@ -2331,8 +2603,8 @@
   }
 
   document.querySelectorAll('[data-ext-atalho]').forEach(b => b.addEventListener('click', () => extAtalho(b.dataset.extAtalho)));
-  document.getElementById('extDe').addEventListener('change', () => { extEstado.diaFiltro = null; extRecarregar(); });
-  document.getElementById('extAte').addEventListener('change', () => { extEstado.diaFiltro = null; extRecarregar(); });
+  document.getElementById('extDe').addEventListener('change', () => { extEstado.diaFiltro = null; extEstado.mesFiltro = null; extRecarregar(); });
+  document.getElementById('extAte').addEventListener('change', () => { extEstado.diaFiltro = null; extEstado.mesFiltro = null; extRecarregar(); });
   document.getElementById('extMostrarPassagem').addEventListener('change', e => { extGravarPref(e.target.checked); if(!extEstado.contaId) extRenderLista(); });
   document.getElementById('extPdf').addEventListener('click', extExportarPdf);
   document.getElementById('extExcel').addEventListener('click', extExportarExcel);
@@ -2342,7 +2614,7 @@
   // Movimentação de Contas por um CÓDIGO DE CONCILIAÇÃO sequencial e gera (com regras por palavra-chave) o que o banco cobrou e não está
   // no contas a pagar (tarifa, cesta, juros, IOF, rendimento...). Tabelas/funções: financeiro-conciliacao.sql.
   // =================================================================
-  const concEstado = { aba: 'importar', contaId: '', de: '', ate: '', extratos: [], movs: [], selE: new Set(), selM: new Set(), selT: new Set(), titBusca: '', titTodos: false, contaMov: '', movBusca: '', jan: { modo: 'periodo', dia: '', de: '', ate: '', tol: 0 }, ord: {}, feitas: null, regras: [], previa: null, iniciado: false, pessoaNomes: {} };
+  const concEstado = { aba: 'importar', contaId: '', de: '', ate: '', extratos: [], movs: [], selE: new Set(), selM: new Set(), selT: new Set(), titBusca: '', titTodos: false, contaMov: '', movBusca: '', jan: { modo: 'periodo', dia: '', de: '', ate: '', tol: 0 }, ord: {}, feitas: null, regras: [], previa: null, iniciado: false, pessoaNomes: {}, verPernas: true, vincOk: false };
   const concNum = v => extFmt.format(Number(v) || 0);
   const concNorm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
   const concValorBR = s => { const t = String(s == null ? '' : s).trim(); if(!t) return 0; const n = parseFloat(t.replace(/\./g, '').replace(',', '.')); return isNaN(n) ? 0 : n; };
@@ -2787,6 +3059,87 @@ Cadastre em Cadastros → Contas Correntes (campo «Empresa titular da conta»).
   document.getElementById('btnConcJurosSalvar').addEventListener('click', concSalvarJuros);
   document.getElementById('btnConcJurosCancelar').addEventListener('click', () => document.getElementById('modalConcJuros').classList.remove('show'));
   document.getElementById('btnConcJurosFechar').addEventListener('click', () => document.getElementById('modalConcJuros').classList.remove('show'));
+
+  // ---- CORRIGIR LANÇAMENTO (09/12/2026): baixou na conta errada ou digitou a data de pagamento errada. Clicar no lançamento (coluna da esquerda de «Lançamentos sem conciliação»)
+  // abre esta janela. Muda a conta e/ou a data do lançamento de caixa e, se ele veio da baixa de UM título (mesma operação, mesma data e mesma conta), o título acompanha.
+  // Tudo vai para a Sentinela com o antes e o depois. Só vale para lançamento ainda sem conciliação (o conciliado se corrige desfazendo a conciliação).
+  let concLancId = null;
+  async function concTitulosDoLanc(m){
+    if(!m.operacao_id) return [];
+    const { data } = await sb.from('financeiro_titulos').select('id, codigo, titulo, valor_titulo, acrescimos, descontos, observacao').eq('unidade_negocio_id', agenciaId).eq('operacao_id', m.operacao_id).eq('data_pagamento', m.data).eq('id_conta_pagamento', m.id_conta);
+    return data || [];
+  }
+  async function concAbrirLanc(id){
+    const m = concEstado.movs.find(x => x.id === id); if(!m) return; concLancId = id;
+    const tits = await concTitulosDoLanc(m);
+    const nome = (m.pessoa && m.pessoa.nome) || (m.descricao_avulsa ? '0 — ' + m.descricao_avulsa : '');
+    const transf = /transf/i.test(String(m.origem || ''));
+    document.getElementById('concLancForm').innerHTML = `
+      <div class="ext-nota" style="margin:0 0 10px; padding:8px 10px; background:var(--brand-soft); border-radius:8px;"><strong>${escapeHtml(m.historico || '')}</strong>${nome ? ' · ' + escapeHtml(nome) : ''}<br>${formatarData(m.data)} · <strong>${concNum(concLiquidoMov(m))}</strong> · conta atual: <strong>${escapeHtml(extNomeConta(m.id_conta))}</strong></div>
+      <div class="field-group"><label>Conta pagadora</label><select id="clc_conta">${todasContas.filter(c => c.ativo !== false || c.id === m.id_conta).map(c => `<option value="${c.id}" ${c.id === m.id_conta ? 'selected' : ''}>${escapeHtml((c.codigo != null ? c.codigo + ' — ' : '') + c.nome)}</option>`).join('')}</select></div>
+      <div class="field-group" style="margin-top:8px;"><label>Data de pagamento</label><input type="date" id="clc_data" value="${escapeHtml(m.data || '')}"></div>
+      ${tits.length === 1 ? `<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:8px;">
+        <div class="field-group"><label>Juros / multa (acréscimo)</label><input type="text" inputmode="decimal" id="clc_acr" value="${Number(tits[0].acrescimos) ? Number(tits[0].acrescimos).toFixed(2).replace('.', ',') : ''}" placeholder="0,00"></div>
+        <div class="field-group"><label>Desconto</label><input type="text" inputmode="decimal" id="clc_desc" value="${Number(tits[0].descontos) ? Number(tits[0].descontos).toFixed(2).replace('.', ',') : ''}" placeholder="0,00"></div>
+      </div>
+      <div class="ext-nota" style="margin:4px 0 0;">Valor do título <strong>${concNum(tits[0].valor_titulo)}</strong> · valor pago (lançamento): <strong id="clc_pago"></strong></div>` : ''}
+      <div class="field-group" style="margin-top:8px;"><label>Motivo (opcional)</label><input type="text" id="clc_motivo" placeholder="Ex.: baixado na conta errada; data digitada errada; juros lançado a maior"></div>
+      <div class="ext-nota" style="margin-top:8px;">${tits.length === 1 ? `O título <strong>#${tits[0].codigo ?? tits[0].id}</strong>${tits[0].titulo ? ' «' + escapeHtml(tits[0].titulo) + '»' : ''}, pago por este lançamento, <strong>acompanha</strong> a nova conta e a nova data de pagamento. Se corrigir juros/desconto, o <strong>valor do lançamento de caixa</strong> muda junto (o saldo da conta é corrigido).` : 'Não achei um título único ligado a este lançamento: só o lançamento de caixa muda.'}${transf ? '<br><strong style="color:var(--danger);">⚠ Este lançamento parece ser uma perna de transferência entre contas: confira a outra perna depois.</strong>' : ''}<br>A correção fica registrada na Sentinela, com o antes e o depois.</div>`;
+    if(tits.length === 1){
+      const t = tits[0], vLiq0 = (Number(t.valor_titulo) || 0) + (Number(t.acrescimos) || 0) - (Number(t.descontos) || 0), vMov0 = Number(m.valor);
+      const atualizar = () => {
+        const a = concParseNum(document.getElementById('clc_acr').value), d = concParseNum(document.getElementById('clc_desc').value);
+        const novo = Math.round((vMov0 + ((Number(t.valor_titulo) || 0) + (isNaN(a) ? 0 : a) - (isNaN(d) ? 0 : d) - vLiq0)) * 100) / 100;
+        document.getElementById('clc_pago').innerHTML = `${concNum(novo)}${Math.abs(novo - vMov0) > 0.004 ? ` <span style="color:var(--danger);">(era ${concNum(vMov0)})</span>` : ''}${isNaN(a) || isNaN(d) ? ' <span style="color:var(--danger);">valor inválido</span>' : ''}`;
+      };
+      ['clc_acr', 'clc_desc'].forEach(i => document.getElementById(i).addEventListener('input', atualizar)); atualizar();
+    }
+    document.getElementById('modalConcLanc').classList.add('show');
+  }
+  async function concSalvarLanc(){
+    const m = concEstado.movs.find(x => x.id === concLancId); if(!m) return;
+    const novaConta = Number(document.getElementById('clc_conta').value) || null, novaData = document.getElementById('clc_data').value;
+    if(!novaConta || !novaData){ alert('Informe a conta pagadora e a data de pagamento.'); return; }
+    const tits = await concTitulosDoLanc(m), tit = tits.length === 1 ? tits[0] : null;
+    let novoAcr = null, novoDesc = null, novoValor = Number(m.valor), mudouJuros = false;
+    if(tit){
+      novoAcr = concParseNum(document.getElementById('clc_acr').value); novoDesc = concParseNum(document.getElementById('clc_desc').value);
+      if(isNaN(novoAcr) || isNaN(novoDesc) || novoAcr < 0 || novoDesc < 0){ alert('Informe juros e desconto válidos (zero ou maiores que zero).'); return; }
+      const liqAntes = (Number(tit.valor_titulo) || 0) + (Number(tit.acrescimos) || 0) - (Number(tit.descontos) || 0), liqDepois = (Number(tit.valor_titulo) || 0) + novoAcr - novoDesc;
+      if(liqDepois <= 0){ alert('O desconto não pode zerar ou passar do valor do título.'); return; }
+      mudouJuros = Math.abs(novoAcr - (Number(tit.acrescimos) || 0)) > 0.004 || Math.abs(novoDesc - (Number(tit.descontos) || 0)) > 0.004;
+      novoValor = Math.round((Number(m.valor) + (liqDepois - liqAntes)) * 100) / 100;
+      if(mudouJuros && novoValor <= 0){ alert('O valor do lançamento ficaria zerado ou negativo. Confira juros e desconto.'); return; }
+    }
+    if(novaConta === m.id_conta && novaData === m.data && !mudouJuros){ document.getElementById('modalConcLanc').classList.remove('show'); return; }
+    { const eV = await erroVencimentoDigitado(novaData, 'data de pagamento', m.data); if(eV){ alert(eV); return; } }
+    const motivo = document.getElementById('clc_motivo').value.trim();
+    const btn = document.getElementById('btnConcLancSalvar'); btn.disabled = true;
+    try{
+      const dadosMov = { id_conta: novaConta, data: novaData }; if(mudouJuros) dadosMov.valor = novoValor;
+      const { data: ok, error } = await sb.from('financeiro_movimentacao_contas').update(dadosMov).eq('id', m.id).eq('unidade_negocio_id', agenciaId).is('cod_conciliacao', null).select('id');
+      if(error) throw new Error(error.message);
+      if(!ok || !ok.length) throw new Error('O lançamento não foi alterado (já conciliado ou sem permissão). Atualize a tela.');
+      if(tit){
+        const dadosTit = { id_conta_pagamento: novaConta, data_pagamento: novaData };
+        if(mudouJuros){ dadosTit.acrescimos = novoAcr; dadosTit.descontos = novoDesc;
+          dadosTit.observacao = (tit.observacao ? tit.observacao + ' -- ' : '') + `Correção na conciliação (${new Date().toLocaleDateString('pt-BR')}): juros ${concNum(Number(tit.acrescimos) || 0)} → ${concNum(novoAcr)}, desconto ${concNum(Number(tit.descontos) || 0)} → ${concNum(novoDesc)}${motivo ? ' — ' + motivo : ''}`; }
+        const { error: e2 } = await sb.from('financeiro_titulos').update(dadosTit).eq('id', tit.id).eq('unidade_negocio_id', agenciaId);
+        if(e2){
+          await sb.from('financeiro_movimentacao_contas').update({ id_conta: m.id_conta, data: m.data, valor: m.valor }).eq('id', m.id).eq('unidade_negocio_id', agenciaId);   // desfaz: lançamento e título não podem ficar em contas/datas diferentes
+          throw new Error('Não consegui acertar o título ligado (' + e2.message + '). O lançamento voltou como estava.');
+        }
+      }
+      const mud = [novaConta !== m.id_conta ? `conta "${extNomeConta(m.id_conta)}" → "${extNomeConta(novaConta)}"` : '', novaData !== m.data ? `data ${formatarData(m.data)} → ${formatarData(novaData)}` : '', mudouJuros ? `juros ${concNum(Number(tit.acrescimos) || 0)} → ${concNum(novoAcr)}, desconto ${concNum(Number(tit.descontos) || 0)} → ${concNum(novoDesc)}, valor do lançamento ${concNum(Number(m.valor))} → ${concNum(novoValor)}` : ''].filter(Boolean).join('; ');
+      try{ await registrarSentinela('financeiro_lancamento_corrigido', `Conciliação: corrigiu o lançamento #${m.id} "${(m.historico || '').slice(0, 60)}" ${formatarMoeda(Math.abs(concLiquidoMov(m)))} — ${mud}${tit ? '; título #' + (tit.codigo ?? tit.id) + ' acompanhou' : ' (sem título único ligado)'}${motivo ? '; motivo: ' + motivo : ''}`); } catch(e){}
+      document.getElementById('modalConcLanc').classList.remove('show');
+      concAtualizarAposQuitar();
+      await concRenderConciliar();
+    } catch(e){ alert('Não consegui corrigir: ' + e.message); }
+    finally { btn.disabled = false; }
+  }
+  document.getElementById('btnConcLancSalvar').addEventListener('click', concSalvarLanc);
+  ['btnConcLancCancelar', 'btnConcLancFechar'].forEach(i => document.getElementById(i).addEventListener('click', () => document.getElementById('modalConcLanc').classList.remove('show')));
   async function concCarregarListas(){
     const contaId = Number(concEstado.contaId), de = concEstado.de, ate = concEstado.ate;
     let qe = sb.from('financeiro_extrato_bancario').select('*').eq('unidade_negocio_id', agenciaId).eq('id_conta', contaId).eq('situacao', 'pendente');
@@ -2794,14 +3147,26 @@ Cadastre em Cadastros → Contas Correntes (campo «Empresa titular da conta»).
     const re = await qe.order('data').order('id').limit(3000);
     if(re.error) throw new Error(/relation|does not exist|schema cache/i.test(re.error.message) ? 'A conciliação ainda não está instalada neste banco. Rode o arquivo financeiro-conciliacao.sql no Supabase.' : re.error.message);
     // conta dos lançamentos (coluna da direita): padrão = a conta do extrato; «todas» ou OUTRA conta servem para achar o que foi baixado na conta errada
-    let qm = sb.from('financeiro_movimentacao_contas').select('id, id_conta, data, historico, valor, tipo_movimento, descricao_avulsa, pessoa(nome)').eq('unidade_negocio_id', agenciaId).is('cod_conciliacao', null);
+    let qm = sb.from('financeiro_movimentacao_contas').select('id, id_conta, data, historico, valor, tipo_movimento, descricao_avulsa, operacao_id, origem, pessoa(nome)').eq('unidade_negocio_id', agenciaId).is('cod_conciliacao', null);
     if(concEstado.contaMov === 'todas'){ /* sem filtro de conta */ }
     else if(concEstado.contaMov) qm = qm.eq('id_conta', Number(concEstado.contaMov));
     else qm = qm.eq('id_conta', contaId);
     const wj = concJanela(); if(wj.ini) qm = qm.gte('data', wj.ini); if(wj.fim) qm = qm.lte('data', wj.fim);
     const rm = await qm.order('data').order('id').limit(3000);
     if(rm.error) throw new Error(rm.error.message);
-    concEstado.extratos = re.data || []; concEstado.movs = rm.data || [];
+    // (09/12/2026) pernas de TRANSFERÊNCIA já lançadas pela conciliação da OUTRA conta: já têm código, então não entram em «sem conciliação», mas a linha do extrato desta conta
+    // precisa ser vinculada a elas (sem gerar nada de novo). Só para a conta da conciliação; sem o SQL novo (tabela de vínculos) a lista simplesmente não aparece.
+    let pernas = []; concEstado.vincOk = false;
+    if(!concEstado.contaMov){
+      try{
+        let qp = sb.from('financeiro_movimentacao_contas').select('id, id_conta, data, historico, valor, tipo_movimento, descricao_avulsa, operacao_id, origem, cod_conciliacao, id_registro_na_origem, pessoa(nome)')
+          .eq('unidade_negocio_id', agenciaId).eq('id_conta', contaId).not('cod_conciliacao', 'is', null).like('id_registro_na_origem', 'CONC-T%-O');
+        if(wj.ini) qp = qp.gte('data', wj.ini); if(wj.fim) qp = qp.lte('data', wj.fim);
+        const [rp, rv] = await Promise.all([qp.order('data').order('id').limit(1000), sb.from('financeiro_conciliacao_vinculos').select('id_movimentacao').eq('unidade_negocio_id', agenciaId).limit(20000)]);
+        if(!rp.error && !rv.error){ const ja = new Set((rv.data || []).map(x => x.id_movimentacao)); concEstado.vincOk = true; pernas = (rp.data || []).filter(m => !ja.has(m.id)).map(m => ({ ...m, jaConc: true })); }
+      } catch(e){}
+    }
+    concEstado.extratos = re.data || []; concEstado.movs = (rm.data || []).concat(pernas);
     concEstado.selE = new Set([...concEstado.selE].filter(id => concEstado.extratos.some(e => e.id === id)));
     concEstado.selM = new Set([...concEstado.selM].filter(id => concEstado.movs.some(m => m.id === id)));
   }
@@ -2813,7 +3178,6 @@ Cadastre em Cadastros → Contas Correntes (campo «Empresa titular da conta»).
         <button class="btn-novo" id="concSugerir">🔗 Sugestões automáticas</button>
         <button class="ext-chip" id="concIgnorar" title="Marca as linhas selecionadas do extrato como ignoradas (ficam fora da conciliação)">Ignorar linhas marcadas</button>
         <span style="flex:1;"></span><span id="concTotais" class="ext-nota"></span>
-        <button class="btn-novo" id="concConciliar" style="background:var(--brand-2);">✔ Conciliar marcados</button>
       </div>
       <div class="filtros" id="concJanBarra" style="margin:6px 0 10px; padding:8px 10px; background:var(--brand-soft); border-radius:8px; align-items:center;">
         <strong style="font-size:.8rem;">Lançamentos e títulos (coluna da direita):</strong>
@@ -2832,25 +3196,32 @@ Cadastre em Cadastros → Contas Correntes (campo «Empresa titular da conta»).
           ${todasContas.filter(c => c.id !== Number(concEstado.contaId) && (c.ativo !== false || String(c.id) === concEstado.contaMov)).map(c => `<option value="${c.id}">${escapeHtml(c.nome)}</option>`).join('')}
         </select>
         <input type="text" id="concMovBusca" placeholder="Buscar lançamento: histórico, fornecedor ou valor..." value="${escapeHtml(concEstado.movBusca)}" style="flex:1; min-width:200px; padding:6px;">
+        ${concEstado.vincOk ? `<label style="font-size:.78rem; display:flex; align-items:center; gap:4px;" title="Transferências entre contas que a conciliação da OUTRA conta já lançou. Marque a perna junto com a linha do extrato para vincular, sem lançar nada de novo."><input type="checkbox" id="concVerPernas" ${concEstado.verPernas ? 'checked' : ''}> 🔗 transferências já lançadas</label>` : ''}
         <span class="ext-nota" id="concContaMovAviso" style="margin:0;">${concEstado.contaMov ? '⚠ Lançamento de OUTRA conta: ao conciliar, ele <strong>passa para a conta do extrato</strong> (' + escapeHtml(extNomeConta(Number(concEstado.contaId))) + ').' : ''}</span>
       </div>
       <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(420px, 1fr)); gap:14px;">
         <div><h3 style="font-size:.9rem; margin-bottom:6px;">Extrato do banco — pendentes (${concEstado.extratos.length})</h3><div class="ext-tabela-wrap" style="max-height:60vh; overflow:auto;"><table class="ext-tabela"><thead><tr><th></th>${concThOrd('ext', 'data', 'Data')}${concThOrd('ext', 'historico', 'Histórico')}${concThOrd('ext', 'valor', 'Valor', 'num')}</tr></thead><tbody id="concTbE"></tbody></table></div></div>
         <div><h3 style="font-size:.9rem; margin-bottom:6px;">Lançamentos sem conciliação <span id="concMovContagem">(${concEstado.movs.length})</span></h3><div class="ext-tabela-wrap" style="max-height:30vh; overflow:auto;"><table class="ext-tabela"><thead><tr><th></th>${concThOrd('mov', 'data', 'Data')}${concThOrd('mov', 'historico', 'Histórico')}${concThOrd('mov', 'valor', 'Valor', 'num')}</tr></thead><tbody id="concTbM"></tbody></table></div>
+          <p class="ext-nota" style="margin-top:4px;">Baixou na <strong>conta errada</strong> ou digitou a <strong>data de pagamento</strong> errada? <strong>Clique no lançamento</strong> para corrigir a conta pagadora e a data (o título pago por ele acompanha).</p>
           <h3 style="font-size:.9rem; margin:14px 0 6px;">Títulos em aberto — contas a pagar/receber <span id="concTitContagem" class="ext-nota"></span></h3>
           <div class="filtros" style="margin-bottom:6px;"><input type="text" id="concTitBusca" placeholder="Buscar fornecedor, título ou valor..." value="${escapeHtml(concEstado.titBusca)}" style="flex:1; min-width:180px;"><label style="display:flex; align-items:center; gap:5px; font-size:.8rem;"><input type="checkbox" id="concTitTodos" ${concEstado.titTodos ? 'checked' : ''}> ignorar o período</label></div>
           <div class="ext-tabela-wrap" style="max-height:30vh; overflow:auto;"><table class="ext-tabela"><thead><tr><th></th>${concThOrd('tit', 'data', 'Venc.')}${concThOrd('tit', 'historico', 'Título / fornecedor')}${concThOrd('tit', 'valor', 'Valor líquido', 'num')}</tr></thead><tbody id="concTbT"></tbody></table></div>
           <p class="ext-nota" style="margin-top:6px;">Marcar um <strong>título em aberto</strong> e conciliar <strong>quita o título</strong> (data do extrato, conta do banco) e cria o lançamento de caixa. Se o pagamento já está no caixa, marque o lançamento acima: aí só concilia. O valor cobrado é diferente do título (juros, multa, desconto, <strong>acordo de pagamento alterado</strong>, lançamento errado)? <strong>Clique no título</strong> para ajustar o valor e fechar com o extrato.</p></div>
+      </div>
+      <div id="concFlutuante" style="position:fixed; right:22px; bottom:22px; z-index:90; display:flex; flex-direction:column; align-items:flex-end; gap:6px;">
+        <span id="concFlutDif" class="ext-nota" style="margin:0; background:var(--surface, #fff); border:1px solid var(--border, #ddd); border-radius:999px; padding:3px 12px; box-shadow:0 2px 8px rgba(0,0,0,.15);"></span>
+        <button class="btn-novo" id="concConciliar" style="background:var(--brand-2); border-radius:999px; padding:12px 22px; box-shadow:0 4px 14px rgba(0,0,0,.28);" title="Fica sempre à vista, mesmo rolando a tela. Habilita quando a diferença zera.">✔ Conciliar marcados</button>
       </div>`;
-    const linha = (tipo, id, d, h, sub, v) => `<tr><td><input type="checkbox" data-conc-${tipo}="${id}" ${(tipo === 'e' ? concEstado.selE : concEstado.selM).has(id) ? 'checked' : ''}></td><td style="white-space:nowrap;">${formatarData(d)}</td><td>${escapeHtml(h || '')}${sub ? `<div class="ext-cod" style="margin:0;">${escapeHtml(sub)}</div>` : ''}</td><td class="num ${v < 0 ? 'ext-neg' : ''}">${concNum(v)}</td></tr>`;
+    const linha = (tipo, id, d, h, sub, v, semAj) => { const aj = tipo === 'm' && !semAj ? ` data-conc-ajm="${id}" title="Clique para corrigir a conta pagadora ou a data de pagamento deste lançamento" style="cursor:pointer;` : ' style="'; return `<tr><td><input type="checkbox" data-conc-${tipo}="${id}" ${(tipo === 'e' ? concEstado.selE : concEstado.selM).has(id) ? 'checked' : ''}></td><td${aj} white-space:nowrap;">${formatarData(d)}</td><td${aj}">${escapeHtml(h || '')}${sub ? `<div class="ext-cod" style="margin:0;">${escapeHtml(sub)}</div>` : ''}</td><td class="${v < 0 ? 'ext-neg' : ''} num"${aj}">${concNum(v)}</td></tr>`; };
     document.getElementById('concTbE').innerHTML = concOrdenar(concEstado.extratos, 'ext', CONC_ACC_E).map(e => linha('e', e.id, e.data, e.historico, e.documento, concLiquido(e))).join('') || '<tr><td colspan="4" class="vazio">Nenhuma linha pendente neste período.</td></tr>';
     const concDesenharMovs = () => {
       const contaExt = Number(concEstado.contaId);
-      const lista = concEstado.movs.filter(concMovCasaBusca);
+      const lista = concEstado.movs.filter(m => (!m.jaConc || concEstado.verPernas) && concMovCasaBusca(m));
       document.getElementById('concTbM').innerHTML = concOrdenar(lista, 'mov', CONC_ACC_M).map(m => linha('m', m.id, m.data, m.historico,
-        [(m.pessoa && m.pessoa.nome) || (m.descricao_avulsa ? '0 — ' + m.descricao_avulsa : ''), m.id_conta !== contaExt ? '🏦 conta: ' + extNomeConta(m.id_conta) : ''].filter(Boolean).join(' · '), concLiquidoMov(m))).join('')
+        [(m.pessoa && m.pessoa.nome) || (m.descricao_avulsa ? '0 — ' + m.descricao_avulsa : ''), m.id_conta !== contaExt ? '🏦 conta: ' + extNomeConta(m.id_conta) : '', m.jaConc ? '🔗 perna de transferência já lançada (conciliação #' + m.cod_conciliacao + ')' : ''].filter(Boolean).join(' · '), concLiquidoMov(m), !!m.jaConc)).join('')
         || `<tr><td colspan="4" class="vazio">${concEstado.movBusca ? 'Nenhum lançamento com essa busca.' : 'Nenhum lançamento sem conciliação neste período.'}</td></tr>`;
       document.querySelectorAll('[data-conc-m]').forEach(c => c.addEventListener('change', () => { const id = Number(c.dataset.concM); c.checked ? concEstado.selM.add(id) : concEstado.selM.delete(id); concAtualizarTotais(); }));
+      document.querySelectorAll('[data-conc-ajm]').forEach(el => el.addEventListener('click', () => concAbrirLanc(Number(el.dataset.concAjm))));
       const cont = document.getElementById('concMovContagem'); if(cont) cont.textContent = concEstado.movBusca ? `(${lista.length} de ${concEstado.movs.length})` : `(${concEstado.movs.length})`;
     };
     concDesenharMovs();
@@ -2878,6 +3249,8 @@ Cadastre em Cadastros → Contas Correntes (campo «Empresa titular da conta»).
     document.getElementById('concContaMov').value = concEstado.contaMov;
     document.getElementById('concContaMov').addEventListener('change', (ev) => { concEstado.contaMov = ev.target.value; concEstado.selM.clear(); concRenderConciliar(); });
     document.getElementById('concMovBusca').addEventListener('input', (ev) => { concEstado.movBusca = ev.target.value; concDesenharMovs(); });
+    const cvp = document.getElementById('concVerPernas');
+    if(cvp) cvp.addEventListener('change', () => { concEstado.verPernas = cvp.checked; if(!cvp.checked) concEstado.movs.filter(m => m.jaConc).forEach(m => concEstado.selM.delete(m.id)); concDesenharMovs(); concAtualizarTotais(); });
     concLigarOrd(() => concRenderConciliar(true));
     document.getElementById('concConciliar').addEventListener('click', () => concConciliarMarcados());
     document.getElementById('concSugerir').addEventListener('click', concMostrarSugestoes);
@@ -2897,6 +3270,8 @@ Cadastre em Cadastros → Contas Correntes (campo «Empresa titular da conta»).
     const dif = se - (sm + st), ok = concEstado.selE.size && (concEstado.selM.size || tits.length) && Math.abs(dif) < 0.01;
     document.getElementById('concTotais').innerHTML = `Extrato marcado: <strong>${concNum(se)}</strong> (${concEstado.selE.size}) · Lançamentos: <strong>${concNum(sm)}</strong> (${concEstado.selM.size}) · Títulos: <strong>${concNum(st)}</strong> (${tits.length}) · Diferença: <strong style="color:${ok ? 'var(--brand-2)' : 'var(--danger)'};">${concNum(dif)}</strong>`;
     document.getElementById('concConciliar').disabled = !ok;
+    const fd = document.getElementById('concFlutDif');   // resumo ao lado do botão flutuante (o quadro de totais fica lá em cima)
+    if(fd) fd.innerHTML = `Diferença: <strong style="color:${ok ? 'var(--brand-2)' : 'var(--danger)'};">${concNum(dif)}</strong> · ${concEstado.selE.size} extrato · ${concEstado.selM.size} lanç. · ${tits.length} tít.`;
   }
   async function concChamarConciliar(extratos, movs, origem, obs, titulos, trocarConta){
     const comTitulos = titulos && titulos.length;
@@ -2917,6 +3292,21 @@ Cadastre em Cadastros → Contas Correntes (campo «Empresa titular da conta»).
     const btn = document.getElementById('concConciliar'); btn.disabled = true;
     const tits = concTitulosSelecionados();
     const linhas = concEstado.extratos.filter(e => concEstado.selE.has(e.id)); const dataBaixa = linhas.map(e => e.data).sort().pop();
+    // perna de transferência já lançada pela outra conta: vincula a linha do extrato a ela (nenhum lançamento novo, nenhum saldo muda)
+    const movsSel = concEstado.movs.filter(m => concEstado.selM.has(m.id)), pernasSel = movsSel.filter(m => m.jaConc);
+    if(pernasSel.length){
+      if(pernasSel.length !== movsSel.length || tits.length){ alert('A perna de transferência já lançada só se vincula sozinha: desmarque os outros lançamentos e os títulos (ou desmarque a perna).'); concAtualizarTotais(); return; }
+      if(!confirm(`Vincular ${linhas.length} linha(s) do extrato à(s) ${pernasSel.length} perna(s) de transferência já lançada(s) pela conciliação ${[...new Set(pernasSel.map(m => '#' + m.cod_conciliacao))].join(', ')}?\n\nNão cria nem altera lançamento e não mexe em saldo: só marca a linha do banco como conciliada. «Desfazer» devolve a linha a pendente.`)){ concAtualizarTotais(); return; }
+      try{
+        const { data: codV, error: errV } = await sb.rpc('financeiro_conciliar_transferencia_lancada', { p_unidade: agenciaId, p_extratos: [...concEstado.selE], p_movimentacoes: pernasSel.map(m => m.id) });
+        if(errV) throw new Error(/does not exist|schema cache/.test(errV.message) ? 'rode o financeiro-conciliacao-transferencia-vinculada.sql no Supabase.' : errV.message);
+        await registrarSentinela('financeiro_conciliacao_transferencia_vinculada', `Conciliação #${codV}: ${linhas.length} linha(s) do extrato da conta "${extNomeConta(Number(concEstado.contaId))}" vinculada(s) a ${pernasSel.length} perna(s) de transferência já lançada(s) (conciliação ${[...new Set(pernasSel.map(m => '#' + m.cod_conciliacao))].join(', ')}): ${pernasSel.slice(0, 5).map(m => `"${(m.historico || '').slice(0, 40)}" ${formatarMoeda(Math.abs(concLiquidoMov(m)))}`).join('; ')}`);
+        concEstado.selE.clear(); concEstado.selM.clear(); concEstado.selT.clear();
+        await concRenderConciliar();
+        alert('Vinculado com o código de conciliação #' + codV + '. Nenhum lançamento novo foi criado.');
+      } catch(e){ alert('Não consegui vincular: ' + e.message); concAtualizarTotais(); }
+      return;
+    }
     const mudaData = concEstado.movs.filter(m => concEstado.selM.has(m.id) && m.data !== dataBaixa);     // a data do lançamento passa a ser a do extrato
     const contaExtrato = Number(concEstado.contaId);
     const trocam = concEstado.movs.filter(m => concEstado.selM.has(m.id) && m.id_conta !== contaExtrato);  // baixados em OUTRA conta: passam para a conta do extrato
@@ -2956,7 +3346,7 @@ Cadastre em Cadastros → Contas Correntes (campo «Empresa titular da conta»).
     return qtd === 1 ? achada : null;
   }
   function concCalcularSugestoes(){
-    const movsDaConta = concEstado.movs.filter(m => m.id_conta === Number(concEstado.contaId));   // a troca de conta é sempre uma escolha manual
+    const movsDaConta = concEstado.movs.filter(m => m.id_conta === Number(concEstado.contaId) && !m.jaConc);   // a troca de conta é sempre uma escolha manual
     const livresM = new Map(movsDaConta.map(m => [m.id, m])); const pares = [];
     const porValor = new Map();
     movsDaConta.forEach(m => { const k = concLiquidoMov(m).toFixed(2); (porValor.get(k) || porValor.set(k, []).get(k)).push(m); });
@@ -3032,6 +3422,10 @@ Cadastre em Cadastros → Contas Correntes (campo «Empresa titular da conta»).
     const casam = concEstado.regras.filter(r => r.ativo && (!r.tipo_movimento || r.tipo_movimento === tipo) && h.includes(concNorm(r.palavra)) && (!r.id_conta || String(r.id_conta) === conta));
     return casam.find(r => r.id_conta) || casam[0] || null;
   }
+  // (27/11/2026) o que a regra da linha manda fazer: 'transferencia' | 'lancamento' (classificação) | null (sem regra: as duas opções ficam livres).
+  // Linha com regra de transferência não pode ser classificada; linha com regra de classificação não pode virar transferência.
+  const concAcaoDaRegra = (r) => !r ? null : (r.acao === 'transferencia' ? 'transferencia' : 'lancamento');
+  const concAcaoDaLinhaId = (id) => { const e = concEstado.extratos.find(x => x.id === id); return e ? concAcaoDaRegra(concRegraDaLinha(e)) : null; };
   const concTemColunaConta = () => concEstado.regras.some(x => 'id_conta' in x);   // false se o SQL novo ainda não foi rodado (ou se não há regra nenhuma)
   const concEscopoRegra = (r) => (r.id_conta === undefined || r.id_conta === null) ? null : Number(r.id_conta);
   // padrões: a empresa vem da CONTA (empresa titular) ou, na falta, da empresa padrão da unidade; setor/plano/evento vêm dos "Padrões por empresa" (Parâmetros)
@@ -3057,11 +3451,11 @@ Cadastre em Cadastros → Contas Correntes (campo «Empresa titular da conta»).
   function concBlocoClassificacao(p, valores){
     const v = valores || {};
     return `
-      <div class="field-group"><label>Fornecedor / cliente <span style="font-weight:400; color:var(--muted);">(opcional)</span></label><div class="campo-autocomplete"><input type="text" id="${p}_pessoa_busca" placeholder="Buscar nome ou código..." autocomplete="off"><input type="hidden" id="${p}_pessoa" value="${escapeHtml(v.pessoa_id || '')}"><div class="lista-sugestoes-autocomplete" id="${p}_pessoa_res"></div></div></div>
+      <div class="field-group"><label>Fornecedor / cliente <span style="font-weight:400; color:var(--muted);">(opcional)</span></label><div class="campo-com-add"><div class="campo-autocomplete"><input type="text" id="${p}_pessoa_busca" placeholder="Buscar nome ou código..." autocomplete="off"><input type="hidden" id="${p}_pessoa" value="${escapeHtml(v.pessoa_id || '')}"><div class="lista-sugestoes-autocomplete" id="${p}_pessoa_res"></div></div><button type="button" class="btn-add-inline" id="${p}_pessoa_novo" title="Cadastrar fornecedor / cliente (cadastro rápido)">+</button></div></div>
       <div class="field-group"><label>Plano de contas</label><div class="campo-autocomplete"><input type="text" id="${p}_plano_busca" placeholder="Buscar código ou descrição..." autocomplete="off"><input type="hidden" id="${p}_plano" value="${escapeHtml(v.plano_de_contas_id || '')}"><div class="lista-sugestoes-autocomplete" id="${p}_plano_res"></div></div></div>
       <div class="field-group"><label>Empresa</label><select id="${p}_empresa"><option value="">— escolha —</option>${todasEmpresas.map(e => `<option value="${e.id}" ${String(v.empresa_id) === String(e.id) ? 'selected' : ''}>${escapeHtml(e.nome)}</option>`).join('')}</select></div>
-      <div class="field-group"><label>Setor</label><select id="${p}_setor"><option value="">— escolha —</option>${todosSetores.map(s => `<option value="${s.id}" ${String(v.setor_id) === String(s.id) ? 'selected' : ''}>${escapeHtml((s.codigo != null ? s.codigo + ' — ' : '') + s.nome)}</option>`).join('')}</select></div>
-      <div class="field-group"><label>Evento (código)</label><input type="text" id="${p}_evento" value="${escapeHtml(v.evento || '')}" placeholder="Ex.: 1"></div>`;
+      <div class="field-group"><label>Setor</label><div class="campo-com-add"><select id="${p}_setor" style="flex:1; min-width:0;"><option value="">— escolha —</option>${todosSetores.map(s => `<option value="${s.id}" ${String(v.setor_id) === String(s.id) ? 'selected' : ''}>${escapeHtml((s.codigo != null ? s.codigo + ' — ' : '') + s.nome)}</option>`).join('')}</select><button type="button" class="btn-add-inline" id="${p}_setor_novo" title="Cadastrar setor (cadastro rápido)">+</button></div></div>
+      <div class="field-group"><label>Evento (código)</label><div class="campo-com-add"><input type="text" id="${p}_evento" value="${escapeHtml(v.evento || '')}" placeholder="Ex.: 1" style="flex:1; min-width:0;"><button type="button" class="btn-add-inline" id="${p}_evento_novo" title="Cadastrar evento (cadastro rápido)">+</button></div></div>`;
   }
   function concLigarClassificacao(p, valores){
     ligarBuscaAutocomplete(document.getElementById(p + '_plano_busca'), document.getElementById(p + '_plano'), document.getElementById(p + '_plano_res'), (t) => buscarLocal(todosPlanosContas, 'codigo', 'descricao', t), 'id');
@@ -3069,6 +3463,18 @@ Cadastre em Cadastros → Contas Correntes (campo «Empresa titular da conta»).
     if(pl) document.getElementById(p + '_plano_busca').value = `${pl.codigo ?? pl.id} — ${pl.descricao}`;
     const bp = document.getElementById(p + '_pessoa_busca');
     ligarBuscaAutocomplete(bp, document.getElementById(p + '_pessoa'), document.getElementById(p + '_pessoa_res'), buscarPessoaParaCampo, 'id');
+    // (27/11/2026) CADASTRO RÁPIDO dentro do «Classificar…»: fornecedor/cliente, setor e evento (o «+» ao lado de cada campo). Ao salvar, o campo já vem preenchido com o item novo.
+    const btP = document.getElementById(p + '_pessoa_novo'), btS = document.getElementById(p + '_setor_novo'), btE = document.getElementById(p + '_evento_novo');
+    if(btP) btP.addEventListener('click', () => abrirCriacaoRapida('pessoa', bp, document.getElementById(p + '_pessoa'), (reg) => {
+      concEstado.pessoaNomes[reg.id] = `${reg.codigo ?? reg.id} — ${reg.nome}`;
+      document.getElementById(p + '_pessoa').value = reg.id; bp.value = concEstado.pessoaNomes[reg.id];          // o campo guarda o ID da pessoa (não o código)
+    }));
+    if(btS) btS.addEventListener('click', () => abrirCriacaoRapida('setor', null, null, (reg) => {
+      const sel = document.getElementById(p + '_setor');
+      if(![...sel.options].some(o => o.value === String(reg.id))) sel.insertAdjacentHTML('beforeend', `<option value="${reg.id}">${escapeHtml((reg.codigo != null ? reg.codigo + ' — ' : '') + reg.nome)}</option>`);
+      sel.value = String(reg.id);
+    }));
+    if(btE) btE.addEventListener('click', () => abrirEventoRapido((numero) => { document.getElementById(p + '_evento').value = String(numero); }));
     if(valores && valores.pessoa_id){
       if(concEstado.pessoaNomes[valores.pessoa_id]) bp.value = concEstado.pessoaNomes[valores.pessoa_id];
       else sb.from('pessoa').select('id, codigo, nome').eq('id', valores.pessoa_id).maybeSingle().then(({ data }) => { if(data){ concEstado.pessoaNomes[data.id] = `${data.codigo ?? data.id} — ${data.nome}`; bp.value = concEstado.pessoaNomes[data.id]; } });
@@ -3079,12 +3485,22 @@ Cadastre em Cadastros → Contas Correntes (campo «Empresa titular da conta»).
              plano_de_contas_id: Number(document.getElementById(p + '_plano').value) || null, evento: document.getElementById(p + '_evento').value.trim() || null,
              pessoa_id: Number(document.getElementById(p + '_pessoa').value) || null };
   }
+  // (09/12/2026) a linha do extrato já tem a perna da transferência lançada (pela conciliação da outra conta)? Gerar de novo duplicaria o dinheiro nas duas contas.
+  function concPernaDaLinha(e){
+    const v = concLiquido(e); if(!concEstado.vincOk) return null;
+    return concEstado.movs.find(m => m.jaConc && Math.abs(concLiquidoMov(m) - v) < 0.01 && concDiasEntre(m.data, e.data) <= 5) || null;
+  }
+  function concConfirmarSemPernas(ids){
+    const com = ids.map(id => concEstado.extratos.find(e => e.id === id)).filter(Boolean).filter(e => concPernaDaLinha(e));
+    if(!com.length) return true;
+    return confirm(`${com.length} linha(s) já têm a perna da transferência lançada pela conciliação da outra conta (mesmo valor e data próxima).\n\nGerar de novo DUPLICA o lançamento nas duas contas. O certo é ir na aba «Conciliar» e vincular a linha à perna (🔗).\n\nGerar mesmo assim?`);
+  }
   async function concRenderGerar(semRecarregar){
     if(!semRecarregar){ concMsg('Carregando...');
       try{ await concCarregarListas(); } catch(e){ concMsg(escapeHtml(e.message)); return; } }
     const L = concOrdenar(concEstado.extratos, 'ger', CONC_ACC_G);
     document.getElementById('concCorpo').innerHTML = `
-      <p class="ext-nota" style="margin:0 0 10px;">Linhas do banco que <strong>não existem no contas a pagar</strong> (tarifa, cesta, juros, IOF, rendimento...). Marque as linhas e gere o lançamento: ele é criado na Movimentação com rateio e já fica conciliado (um código por linha). Se o dinheiro <strong>veio de outra conta</strong> (PIX, cartões, outro banco), use <strong>Transferência</strong>: ela cria as duas pernas (entrada no banco e baixa na outra conta).</p>
+      <p class="ext-nota" style="margin:0 0 10px;">Linhas do banco que <strong>não existem no contas a pagar</strong> (tarifa, cesta, juros, IOF, rendimento...). Marque as linhas e gere o lançamento: ele é criado na Movimentação com rateio, <strong>junto com um título já quitado (a pagar/receber)</strong>, e já fica conciliado (um código por linha). Se o dinheiro <strong>veio de outra conta</strong> (PIX, cartões, outro banco), use <strong>Transferência</strong>: ela cria as duas pernas (entrada no banco e baixa na outra conta).</p>
       <div class="filtros">
         <button class="btn-novo" id="concGerarRegras">⚡ Gerar com a regra de cada linha</button>
         <button class="btn-novo" id="concGerarManual" style="background:var(--brand-2);">Gerar com a classificação que eu escolher…</button>
@@ -3094,13 +3510,16 @@ Cadastre em Cadastros → Contas Correntes (campo «Empresa titular da conta»).
       </div>
       <div class="ext-tabela-wrap" style="max-height:62vh; overflow:auto;"><table class="ext-tabela"><thead><tr><th></th>${concThOrd('ger', 'data', 'Data')}${concThOrd('ger', 'historico', 'Histórico')}${concThOrd('ger', 'valor', 'Valor', 'num')}${concThOrd('ger', 'regra', 'Regra')}<th></th></tr></thead>
         <tbody>${L.map(e => { const r = concRegraDaLinha(e); const c = r ? concCompletar(r) : null; const pl = c && c.plano_de_contas_id ? todosPlanosContas.find(x => x.id === c.plano_de_contas_id) : null; const pn = r && r.pessoa_id ? concEstado.pessoaNomes[r.pessoa_id] : '';
-          return `<tr><td><input type="checkbox" data-conc-g="${e.id}" ${concEstado.selE.has(e.id) ? 'checked' : ''}></td><td style="white-space:nowrap;">${formatarData(e.data)}</td><td>${escapeHtml(e.historico || '')}</td><td class="num ${concLiquido(e) < 0 ? 'ext-neg' : ''}">${concNum(concLiquido(e))}</td><td>${concRotuloRegra(r)}</td><td style="white-space:nowrap;"><button class="ext-chip" data-conc-cls="${e.id}">Classificar…</button> <button class="ext-chip" data-conc-transf="${e.id}" title="Veio de (ou foi para) outra conta">⇄ Transferência…</button></td></tr>`; }).join('') || '<tr><td colspan="6" class="vazio">Nenhuma linha pendente neste período.</td></tr>'}</tbody></table></div>`;
+          const acao = concAcaoDaRegra(r), semCls = acao === 'transferencia', semTransf = acao === 'lancamento';
+          const estiloOff = 'opacity:.4; cursor:not-allowed;';
+          return `<tr><td><input type="checkbox" data-conc-g="${e.id}" ${concEstado.selE.has(e.id) ? 'checked' : ''}></td><td style="white-space:nowrap;">${formatarData(e.data)}</td><td>${escapeHtml(e.historico || '')}${(() => { const pj = concPernaDaLinha(e); return pj ? `<div class="ext-cod" style="margin:0; color:var(--danger);" title="A transferência já foi lançada pela conciliação #${pj.cod_conciliacao} da outra conta. Vá em Conciliar e vincule a linha à perna (🔗) em vez de gerar de novo.">🔗 transferência já lançada (conc. #${pj.cod_conciliacao}) — use Conciliar</div>` : ''; })()}</td><td class="num ${concLiquido(e) < 0 ? 'ext-neg' : ''}">${concNum(concLiquido(e))}</td><td ${r ? `data-conc-regra="${r.id}" style="cursor:pointer;" title="Clique 2 vezes para alterar ou excluir esta regra"` : ''}>${concRotuloRegra(r)}</td><td style="white-space:nowrap;"><button class="ext-chip" data-conc-cls="${e.id}" ${semCls ? `disabled style="${estiloOff}" title="Esta linha tem regra de TRANSFERÊNCIA: use o botão ⇄ Transferência"` : 'title="Gera o lançamento e também o título já quitado no contas a pagar/receber"'}>Classificar…</button> <button class="ext-chip" data-conc-transf="${e.id}" ${semTransf ? `disabled style="${estiloOff}" title="Esta linha tem regra de CLASSIFICAÇÃO: use o botão Classificar"` : 'title="Veio de (ou foi para) outra conta (não gera título)"'}>⇄ Transferência…</button></td></tr>`; }).join('') || '<tr><td colspan="6" class="vazio">Nenhuma linha pendente neste período.</td></tr>'}</tbody></table></div>`;
     const atualizar = () => { const s = L.filter(e => concEstado.selE.has(e.id)).reduce((a, e) => a + concLiquido(e), 0); document.getElementById('concGerarTotal').textContent = `${concEstado.selE.size} marcada(s) · ${concNum(s)}`; };
     document.querySelectorAll('[data-conc-g]').forEach(c => c.addEventListener('change', () => { const id = Number(c.dataset.concG); c.checked ? concEstado.selE.add(id) : concEstado.selE.delete(id); atualizar(); }));
     document.getElementById('concGerarTodas').addEventListener('click', () => { L.forEach(e => { if(concRegraDaLinha(e)) concEstado.selE.add(e.id); }); concRenderGerar(); });
     document.getElementById('concGerarRegras').addEventListener('click', concGerarPorRegras);
     document.getElementById('concGerarManual').addEventListener('click', () => concAbrirGerarManual(null));
     document.querySelectorAll('[data-conc-cls]').forEach(b => b.addEventListener('click', () => concAbrirGerarManual(Number(b.dataset.concCls))));
+    document.querySelectorAll('[data-conc-regra]').forEach(td => td.addEventListener('dblclick', () => concAbrirRegraAcao(Number(td.dataset.concRegra))));
     concLigarOrd(() => concRenderGerar(true));
     document.getElementById('concTransfMarcadas').addEventListener('click', () => concAbrirTransferencia(null));
     document.querySelectorAll('[data-conc-transf]').forEach(b => b.addEventListener('click', () => concAbrirTransferencia(Number(b.dataset.concTransf))));
@@ -3109,10 +3528,12 @@ Cadastre em Cadastros → Contas Correntes (campo «Empresa titular da conta»).
   async function concGerar(ids, c, historico){
     const { data, error } = await sb.rpc('financeiro_gerar_e_conciliar', { p_unidade: agenciaId, p_extratos: ids, p_empresa: c.empresa_id, p_setor: c.setor_id, p_plano: c.plano_de_contas_id, p_evento: c.evento, p_pessoa: c.pessoa_id || null, p_historico: historico || null });
     if(error) throw new Error(error.message);
+    concAtualizarAposQuitar();   // (27/11/2026) o lançamento gerado traz também um título já quitado: atualiza Títulos/Movimentação em segundo plano
     return (data || []).length;
   }
   async function concGerarPorRegras(){
     const sel = concEstado.extratos.filter(e => concEstado.selE.has(e.id)); const base = sel.length ? sel : concEstado.extratos;
+    if(!concConfirmarSemPernas(base.map(e => e.id))) return;
     const grupos = new Map(), gruposT = new Map(); let semRegra = 0, incompletas = 0;
     // a regra pode ser parcial: empresa vem da conta e setor/plano/evento dos "Padrões por empresa" (Parâmetros)
     base.forEach(e => { const r = concRegraDaLinha(e); if(!r){ semRegra++; return; } if(r.acao === 'transferencia'){ const t = concCompletarTransf(r); if(!t){ incompletas++; return; } const kt = JSON.stringify([t, r.descricao || '']); (gruposT.get(kt) || gruposT.set(kt, { r, t, ids: [] }).get(kt)).ids.push(e.id); return; } const c = concCompletar(r);
@@ -3136,8 +3557,16 @@ Cadastre em Cadastros → Contas Correntes (campo «Empresa titular da conta»).
   // idUnico = botão "Classificar…" de uma linha (mostra também "lembrar como regra"); null = linhas marcadas
   let concGerarAlvo = [];
   function concAbrirGerarManual(idUnico){
-    const alvo = idUnico ? [idUnico] : [...concEstado.selE];
+    let alvo = idUnico ? [idUnico] : [...concEstado.selE];
     if(!alvo.length){ alert('Marque ao menos uma linha do extrato.'); return; }
+    if(!concConfirmarSemPernas(alvo)) return;
+    // linha com regra de TRANSFERÊNCIA não é classificada (transferência não gera título): fica de fora
+    const deTransf = alvo.filter(id => concAcaoDaLinhaId(id) === 'transferencia');
+    if(deTransf.length){
+      alvo = alvo.filter(id => !deTransf.includes(id));
+      if(!alvo.length){ alert('A linha tem regra de TRANSFERÊNCIA: use o botão ⇄ Transferência.'); return; }
+      alert(`${deTransf.length} linha(s) marcada(s) têm regra de TRANSFERÊNCIA e ficam de fora desta classificação (use ⇄ Transferência para elas).`);
+    }
     concGerarAlvo = alvo;
     const primeira = concEstado.extratos.find(e => e.id === alvo[0]); let r = primeira ? concRegraDaLinha(primeira) : null; if(r && r.acao === 'transferencia') r = null;   // regra de transferência: use o botão Transferência
     const unica = alvo.length === 1 && primeira;
@@ -3245,8 +3674,16 @@ Cadastre em Cadastros → Contas Correntes (campo «Empresa titular da conta»).
   }
   let concTransfAlvo = [];
   function concAbrirTransferencia(idUnico){
-    const alvo = idUnico ? [idUnico] : [...concEstado.selE];
+    let alvo = idUnico ? [idUnico] : [...concEstado.selE];
     if(!alvo.length){ alert('Marque ao menos uma linha do extrato.'); return; }
+    if(!concConfirmarSemPernas(alvo)) return;
+    // linha com regra de CLASSIFICAÇÃO não vira transferência: fica de fora
+    const deCls = alvo.filter(id => concAcaoDaLinhaId(id) === 'lancamento');
+    if(deCls.length){
+      alvo = alvo.filter(id => !deCls.includes(id));
+      if(!alvo.length){ alert('A linha tem regra de CLASSIFICAÇÃO: use o botão Classificar.'); return; }
+      alert(`${deCls.length} linha(s) marcada(s) têm regra de CLASSIFICAÇÃO e ficam de fora desta transferência (use Classificar para elas).`);
+    }
     const linhas = alvo.map(id => concEstado.extratos.find(e => e.id === id)).filter(Boolean);
     const sinais = new Set(linhas.map(l => concLiquido(l) >= 0 ? 'C' : 'D'));
     if(sinais.size > 1){ alert('Marque só entradas ou só saídas: a transferência é num sentido só.'); return; }
@@ -3383,6 +3820,7 @@ Cadastre em Cadastros → Contas Correntes (campo «Empresa titular da conta»).
     const { error } = await sb.rpc('financeiro_desconciliar', { p_unidade: agenciaId, p_codigo: cod });
     if(error){ alert('Não consegui desfazer: ' + error.message); return; }
     await registrarSentinela('financeiro_conciliacao_desfeita', `Desfez a conciliação #${cod}`);
+    concAtualizarAposQuitar();   // o título gerado junto (ou o quitado pela conciliação) mudou
     await concRenderFeitas();
   }
 
@@ -3407,10 +3845,36 @@ Cadastre em Cadastros → Contas Correntes (campo «Empresa titular da conta»).
     document.querySelectorAll('[data-conc-edit]').forEach(b => b.addEventListener('click', () => concAbrirRegra(Number(b.dataset.concEdit))));
     document.querySelectorAll('[data-conc-del]').forEach(b => b.addEventListener('click', async () => {
       const r = concEstado.regras.find(x => x.id === Number(b.dataset.concDel)); if(!r || !confirm(`Excluir a regra "${r.palavra}"?`)) return;
-      const { error } = await sb.from('financeiro_conciliacao_regras').delete().eq('id', r.id); if(error){ alert(error.message); return; } concRenderRegras();
+      if(await concExcluirRegra(r)) concRenderRegras();
     }));
   }
   let concRegraEditandoId = null;
+
+  // ---- (09/12/2026) duplo clique na regra da linha (aba «Gerar lançamento»): escolher entre ALTERAR (abre o mesmo editor de «Regras») ou EXCLUIR. Tudo na Sentinela.
+  let concRegraAcaoId = null;
+  function concAbrirRegraAcao(id){
+    const r = concEstado.regras.find(x => x.id === id); if(!r) return; concRegraAcaoId = id;
+    document.getElementById('tituloModalConcRegraAcao').textContent = `Regra «${r.palavra}»`;
+    document.getElementById('concRegraAcaoInfo').innerHTML = `${concRotuloRegra(r)}<br>${r.id_conta ? 'Vale só para a conta <strong>' + escapeHtml(extNomeConta(Number(r.id_conta))) + '</strong>' : 'Vale para <strong>todas as contas</strong>'} · ${r.tipo_movimento === 'D' ? 'só débito' : r.tipo_movimento === 'C' ? 'só crédito' : 'crédito e débito'} · ordem ${r.ordem}${r.ativo ? '' : ' · <strong>(inativa)</strong>'}<br><br>O que deseja fazer com esta regra?`;
+    document.getElementById('modalConcRegraAcao').classList.add('show');
+  }
+  async function concAposAlterarRegras(){
+    if(concEstado.aba === 'regras') return concRenderRegras();
+    await concRecarregarRegras();
+    if(concEstado.aba === 'gerar') return concRenderGerar(true);
+  }
+  async function concExcluirRegra(r){
+    const { error } = await sb.from('financeiro_conciliacao_regras').delete().eq('id', r.id).eq('unidade_negocio_id', agenciaId); if(error){ alert(error.message); return false; }
+    try{ await registrarSentinela('financeiro_conciliacao_regra_excluida', `Excluiu a regra de conciliação «${r.palavra}» (${r.acao === 'transferencia' ? 'transferência' : 'lançamento'}${r.id_conta ? ', conta "' + extNomeConta(Number(r.id_conta)) + '"' : ', todas as contas'}${r.tipo_movimento ? ', ' + (r.tipo_movimento === 'D' ? 'débito' : 'crédito') : ''})`); } catch(e){}
+    return true;
+  }
+  document.getElementById('btnConcRegraAcaoFechar').addEventListener('click', () => document.getElementById('modalConcRegraAcao').classList.remove('show'));
+  document.getElementById('btnConcRegraAcaoAlterar').addEventListener('click', () => { document.getElementById('modalConcRegraAcao').classList.remove('show'); concAbrirRegra(concRegraAcaoId); });
+  document.getElementById('btnConcRegraAcaoExcluir').addEventListener('click', async () => {
+    const r = concEstado.regras.find(x => x.id === concRegraAcaoId); if(!r || !confirm(`Excluir a regra "${r.palavra}"?`)) return;
+    document.getElementById('modalConcRegraAcao').classList.remove('show');
+    if(await concExcluirRegra(r)) await concAposAlterarRegras();
+  });
   function concAbrirRegra(id){
     concRegraEditandoId = id; const r = id ? concEstado.regras.find(x => x.id === id) : { ordem: 100, ativo: true };
     document.getElementById('tituloModalConcRegra').textContent = id ? 'Editar regra' : 'Nova regra';
@@ -3448,7 +3912,8 @@ Cadastre em Cadastros → Contas Correntes (campo «Empresa titular da conta»).
     if(idContaRegra || concTemColunaConta()) reg.id_conta = idContaRegra;   // sem o SQL novo, só envia a coluna quando a conta foi escolhida (aí o erro explica)
     const { error } = concRegraEditandoId ? await sb.from('financeiro_conciliacao_regras').update(reg).eq('id', concRegraEditandoId) : await sb.from('financeiro_conciliacao_regras').insert(reg);
     if(error){ alert('Não consegui salvar: ' + (/id_conta/.test(error.message) ? 'rode de novo o financeiro-conciliacao.sql no Supabase (falta a coluna da conta na regra).' : /acao|conta_outra_id|plano_outra_id/.test(error.message) ? 'rode de novo o financeiro-conciliacao.sql no Supabase (faltam as colunas da regra de transferência).' : error.message)); return; }
-    document.getElementById('modalConcRegra').classList.remove('show'); concRenderRegras();
+    try{ await registrarSentinela(concRegraEditandoId ? 'financeiro_conciliacao_regra_alterada' : 'financeiro_conciliacao_regra_criada', `${concRegraEditandoId ? 'Alterou' : 'Criou'} a regra de conciliação «${palavra}» (${acao === 'transferencia' ? 'transferência' : 'lançamento'}${idContaRegra ? ', conta "' + extNomeConta(idContaRegra) + '"' : ', todas as contas'}${reg.tipo_movimento ? ', ' + (reg.tipo_movimento === 'D' ? 'débito' : 'crédito') : ''}, ordem ${reg.ordem}${reg.ativo ? '' : ', inativa'})`); } catch(e){}
+    document.getElementById('modalConcRegra').classList.remove('show'); await concAposAlterarRegras();
   }
 
   document.getElementById('concConta').addEventListener('change', () => { concEstado.selE.clear(); concEstado.selM.clear(); concEstado.selT.clear(); concEstado.previa = null; concLerFiltros(); concRender(); });
@@ -3477,7 +3942,7 @@ Cadastre em Cadastros → Contas Correntes (campo «Empresa titular da conta»).
   // =================================================================
   const AJUDA_FINANCEIRO = {
     titulo: 'Financeiro — Títulos, Contas e Rateio',
-    ultimaRevisao: '25/11/2026',   // datas da conciliação aplicam ao sair do campo/Enter (25/11/2026); regras de conciliação por conta (25/11/2026); aceite de ordem com empresa/plano por item (24/11/2026)
+    ultimaRevisao: '09/12/2026',   // conciliação: botão Conciliar flutuante, corrigir conta/data do lançamento, duplo clique na regra (09/12/2026);   // protocolo do Estoque só como comprovação de recebimento quando o financeiro direto está ligado (08/12/2026); revisar valor e quitar no aceite do protocolo e da ordem do Staff (02/12/2026); boleto unido no aceite do protocolo (02/12/2026); busca na aba Cadastros (30/11/2026); botão Sincronizar dados (27/11/2026);   // datas da conciliação aplicam ao sair do campo/Enter (25/11/2026); regras de conciliação por conta (25/11/2026); aceite de ordem com empresa/plano por item (24/11/2026)
     secoes: [
       { id: 'dashboard', titulo: 'Dashboard', corpo: `
         <p>Visão geral do contas a pagar e a receber da unidade, no mesmo estilo do painel do
@@ -3498,6 +3963,10 @@ Cadastre em Cadastros → Contas Correntes (campo «Empresa titular da conta»).
         </ul>
       ` },
       { id: 'geral', titulo: 'Visão geral', corpo: `
+        <p><strong>Pop-ups móveis</strong>: arraste qualquer janela (pop-up) pela <strong>faixa do título</strong> para movê-la e ver o que está por trás; ao fechar e abrir de novo ela volta ao centro.</p>
+        <p><strong>🔄 Sincronizar dados</strong> (no topo, ao lado de Ajuda): busca de novo no servidor o que outros usuários ou telas mudaram — cadastros, parâmetros, títulos (abertos e baixados recentes), movimentações e os dados da aba que está aberta —
+        <strong>sem recarregar a página</strong> (você não perde a aba, os filtros nem a conta do Extrato). Mostra «atualizado às HH:MM». <strong>Shift + clique</strong> também refaz a lista de títulos já pagos (mais demorado).
+        Em Cadastros/Parâmetros pede confirmação, porque a tela é refeita e o que não foi salvo se perde.</p>
         <p>O Financeiro controla o <strong>contas a pagar/receber</strong> da unidade e o
         <strong>livro caixa</strong> das contas correntes, sempre exigindo que todo lançamento diga
         <strong>de onde</strong> (empresa), <strong>pra quê</strong> (evento/setor/plano de contas) o
@@ -3524,7 +3993,7 @@ Cadastre em Cadastros → Contas Correntes (campo «Empresa titular da conta»).
           vencimentos por intervalo fixo em dias (7/10/15/30 ou outro) ou sempre no mesmo dia do mês.</li>
           <li><strong>Mínimo de dias p/ vencer</strong>: trava contra erro de digitação de data — não
           deixa lançar um vencimento distante demais no passado sem querer. Só aumente esse número se for
-          proposital (lançamento retroativo de verdade).</li>
+          proposital (lançamento retroativo de verdade). Além dela existe uma <strong>trava fixa de datas</strong> (09/12/2026): o vencimento não pode ficar a mais de <strong>400 dias no passado</strong> nem a mais de <strong>5 anos no futuro</strong> — vale para título novo, parcelas e para qualquer vencimento <em>alterado</em> (tela e banco recusam, com a mensagem «Confira o ano digitado»; título antigo já gravado continua podendo ser baixado). Esses limites podem ser ajustados por unidade (tabela <code>servir_trava_datas</code>, via SQL).</li>
           <li><strong>Dar baixa</strong> (pagar/receber): dá pra quitar um título por vez ("Pagamento
           rápido", inclusive parcial — pagando menos que o valor líquido) ou vários de uma vez
           ("Baixar selecionados", baixa em lote — <strong>cada título é baixado na conta de pagamento cadastrada nele</strong>; a janela mostra quantos vão em cada conta e,
@@ -3588,9 +4057,9 @@ Cadastre em Cadastros → Contas Correntes (campo «Empresa titular da conta»).
       ` },
       { id: 'ordens_staff', titulo: 'Ordens do Staff', corpo: `
         <p>O módulo <strong>Staff</strong> monta <strong>ordens de pagamento</strong> (extras/RPA, vale transporte, vale alimentação e <strong>folha de pagamento</strong>) a partir de recibos fechados e as <strong>envia</strong> para cá. Cada ordem é de <strong>um tipo de recibo</strong> (= uma empresa: «Folha Porto Azul», «Folha CRM»...) e a classificação escolhida no aceite fica lembrada por tipo de recibo.
-        Esta aba lista as ordens <em>pendentes de aceite</em> (ou todas, no filtro).</p>
+        Esta aba lista as ordens <em>pendentes de aceite</em> (ou todas, no filtro). Na coluna <strong>Tipo</strong> aparece a <strong>descrição real do tipo de recibo</strong> do Staff (ex.: «13º CRM», «1ª PARCELA DO 13º DE 2026»; se o recibo tiver mais de um tipo, os nomes vêm separados por «+»), com o <strong>nº do recibo</strong> e a observação logo abaixo; 🔒 marca ordem de recibo sigiloso. (Exige o arquivo <code>staff-ordens-tipo-nome.sql</code> no Supabase; sem ele aparece só «Recibo do Staff».)</p>
         <ul>
-          <li><strong>Ver e aceitar</strong>: mostra os itens (favorecido, detalhe, evento e valor). Um protocolo vindo de <strong>recibo</strong> já traz o <strong>setor, a conta de pagamento e o evento</strong> e, <strong>em cada item, a empresa e o plano de contas do lançamento</strong> (o Staff envia só os lançamentos marcados, cada envio com a sua conta — um recibo pode gerar vários protocolos). Os itens aparecem com as colunas <em>Empresa</em> e <em>Plano de contas</em>; cada título sai com a empresa e o plano do próprio item. É só conferir e confirmar.
+          <li><strong>Ver e aceitar</strong>: mostra os itens (favorecido, detalhe, evento e valor). Um protocolo vindo de <strong>recibo</strong> já traz o <strong>setor, a conta de pagamento e o evento</strong> e, <strong>em cada item, a empresa e o plano de contas do lançamento</strong> (o Staff envia só os lançamentos marcados, cada envio com a sua conta — um recibo pode gerar vários protocolos). Os itens aparecem com as colunas <em>Empresa</em> e <em>Plano de contas</em>; cada título sai com a empresa e o plano do próprio item. Quando o Staff define o <strong>setor</strong> em cada lançamento (um mesmo recibo com pessoas de setores diferentes), aparece também a coluna <em>Setor</em>, cada título sai com o setor do próprio item e o aceite não pede um setor único. É só conferir e confirmar.
           Nas ordens montadas à mão, escolha esses dados (ficam lembrados para as próximas do mesmo tipo) e confirme. O sistema cria <strong>um título a pagar por profissional</strong> (origem «staff»), com o rateio 100% já preenchido, vencimento na data de pagamento da ordem e a <strong>conta de pagamento já definida</strong>
           — assim a baixa em lote usa a conta de cada título e a conciliação pode quitar vários títulos contra uma linha do extrato (ex.: CISPAG).</li>
           <li>O <strong>evento</strong> do rateio é o do item (associado pelo Staff) ou o <em>evento padrão</em> da ordem; se faltar, o aceite fica bloqueado e a ordem precisa voltar ao Staff.</li>
@@ -3611,7 +4080,8 @@ Cadastre em Cadastros → Contas Correntes (campo «Empresa titular da conta»).
           <li><strong>Acompanha saldo</strong>: toda conta corrente tem esse campo (Cadastros → Contas Correntes, padrão <strong>Sim</strong>). Conta marcada <strong>Não</strong>
           (PIX, cartões de crédito, carteira — contas de passagem) fica <strong>fora do extrato</strong>; marque "Mostrar contas que não acompanham saldo" para vê-las. Dentro de uma conta,
           o botão <strong>Deixar de acompanhar o saldo</strong> / <strong>Voltar a acompanhar o saldo</strong> faz o mesmo sem sair do extrato (precisa da coluna criada por <code>financeiro-extrato.sql</code>).</li>
-          <li>Clique numa conta: <strong>Dia a dia</strong> (resumo por dia, com o saldo no fim do dia; clique num dia para ver os lançamentos dele),
+          <li>Clique numa conta (ela abre na guia <strong>Mês a mês</strong>): <strong>Dia a dia</strong> (resumo por dia, com o saldo no fim do dia; clique num dia para ver os lançamentos dele),
+          <strong>Mês a mês</strong> (por mês: saldo anterior, entradas, saídas, saldo atual e quantidade de lançamentos; o saldo atual de um mês é o saldo anterior do seguinte; o mês mais recente vem primeiro e o botão «⇅ Ordem» inverte; clique num mês para ver os lançamentos dele; sai também no PDF e no Excel),
           <strong>Detalhado</strong> (data, histórico, pessoa, entrada, saída e <strong>saldo corrido</strong>, com busca por histórico/pessoa),
           <strong>Detalhado conciliado</strong> (acrescenta plano de contas, evento e setor do rateio) e <strong>Gráficos</strong> (evolução do saldo e entradas × saídas por mês).</li>
           <li>O saldo corrido é sempre calculado sobre <strong>todos</strong> os lançamentos do período; a busca só filtra o que aparece.</li>
@@ -3628,15 +4098,19 @@ Cadastre em Cadastros → Contas Correntes (campo «Empresa titular da conta»).
           <li><strong>1 · Importar extrato</strong> (o mesmo período em <strong>outro formato</strong> — por exemplo o Itaú em .txt já importado e agora o .ofx — é reconhecido por <strong>mesmo dia e mesmo valor</strong> e não duplica; dá para desligar essa opção na tela): escolha o arquivo do banco — Bradesco (.csv), Itaú (.txt), Sicoob (.xlsx) ou OFX (o formato é detectado sozinho). Aparece uma prévia com o que é novo e o que já foi importado
           (linha igual — mesma data, histórico, documento e valor — não duplica; dá para importar de novo um período que se sobrepõe). Linhas de saldo e lançamentos futuros são ignorados.</li>
           <li><strong>2 · Conciliar</strong>: à esquerda as linhas pendentes do banco, à direita os lançamentos da conta ainda sem conciliação <strong>e os títulos em aberto do contas a pagar/receber</strong> — esses dois quadros obedecem à barra «Lançamentos e títulos»: <strong>período do filtro</strong> (De/Até do topo), <strong>dia exato</strong> ou <strong>outro período</strong>, com tolerância opcional de ± dias (padrão 0 = exato) e o botão <strong>Data da linha marcada</strong>, que usa a data das linhas do extrato selecionadas (lançamento pela data, título pelo vencimento). Marque dos dois lados — os valores precisam <strong>fechar</strong>
-          (crédito soma, débito subtrai; pode ser 1 linha do banco para vários lançamentos e o contrário) — e clique em <strong>Conciliar marcados</strong>: nasce um <strong>código de conciliação</strong>, gravado nas linhas do extrato e nos lançamentos. Se o pagamento <strong>já está no caixa</strong>, marque o lançamento: só recebe o código. Se ainda <strong>não está</strong>, marque o <strong>título em aberto</strong> (um ou vários, que somem o valor do PIX/pagamento): ao conciliar, o título é <strong>quitado</strong> (data do extrato, conta do banco), o <strong>lançamento de caixa é criado</strong> com o rateio do próprio título e tudo fica conciliado. Se o valor do banco não bate com o do título — <strong>juros ou multa, desconto, alteração do acordo de pagamento ou lançamento a maior/menor</strong> — <strong>clique no título</strong> da lista: abre a janela «Ajustar o valor do título», onde você lança o acréscimo ou o desconto (o valor original do título é preservado), escolhe o <strong>motivo</strong> (fica gravado na observação do título e na auditoria) e usa <strong>Preencher para fechar</strong>, que calcula o valor para igualar o extrato; ao salvar, o título fica marcado e os valores fecham. A lista de títulos mostra o sentido das linhas marcadas (débito = a pagar, crédito = a receber), pelo vencimento dentro da janela escolhida; a busca (fornecedor, título ou valor) também respeita a janela — marque «ignorar o período» para procurar em todos os vencimentos. <strong>Desfazer</strong> reabre os títulos e apaga o lançamento de caixa que a conciliação criou.
+          (crédito soma, débito subtrai; pode ser 1 linha do banco para vários lançamentos e o contrário) — e clique em <strong>✔ Conciliar marcados</strong> (botão <strong>flutuante</strong> no canto da tela: fica sempre à vista, mesmo rolando a lista, com a diferença ao lado; só habilita quando os valores fecham): nasce um <strong>código de conciliação</strong>, gravado nas linhas do extrato e nos lançamentos. Se o pagamento <strong>já está no caixa</strong>, marque o lançamento: só recebe o código. Se ainda <strong>não está</strong>, marque o <strong>título em aberto</strong> (um ou vários, que somem o valor do PIX/pagamento): ao conciliar, o título é <strong>quitado</strong> (data do extrato, conta do banco), o <strong>lançamento de caixa é criado</strong> com o rateio do próprio título e tudo fica conciliado. Se o valor do banco não bate com o do título — <strong>juros ou multa, desconto, alteração do acordo de pagamento ou lançamento a maior/menor</strong> — <strong>clique no título</strong> da lista: abre a janela «Ajustar o valor do título», onde você lança o acréscimo ou o desconto (o valor original do título é preservado), escolhe o <strong>motivo</strong> (fica gravado na observação do título e na auditoria) e usa <strong>Preencher para fechar</strong>, que calcula o valor para igualar o extrato; ao salvar, o título fica marcado e os valores fecham. A lista de títulos mostra o sentido das linhas marcadas (débito = a pagar, crédito = a receber), pelo vencimento dentro da janela escolhida; a busca (fornecedor, título ou valor) também respeita a janela — marque «ignorar o período» para procurar em todos os vencimentos. <strong>Desfazer</strong> reabre os títulos e apaga o lançamento de caixa que a conciliação criou.
           <strong>Sugestões automáticas</strong> procura pares de mesmo valor com data até 3 dias de diferença (as exatas já vêm marcadas; as prováveis e as em lote pedem conferência). <strong>Ignorar</strong> tira linhas da conciliação.</li>
           <li><strong>Baixou na conta errada?</strong> Acima da lista da direita, em <strong>Conta dos lançamentos</strong>, troque a conta da conciliação por <strong>outra conta</strong> (ou «Todas as contas») e use a busca para achar o lançamento. Marque-o com a linha do extrato e concilie: o sistema pede confirmação e o lançamento <strong>passa para a conta do extrato</strong> — o título que ele pagou (quando é um só) também. O saldo das duas contas é corrigido, a data acompanha o extrato e o <strong>Desfazer</strong> da conciliação devolve a conta anterior. A conta que o lançamento tinha antes fica registrada na Sentinela. As <strong>sugestões automáticas</strong> usam só lançamentos da própria conta.</li>
+          <li><strong>Transferência entre contas já lançada pela outra conta</strong>: o «⇄ Transferência» (ou a regra de transferência) feito a partir do extrato da conta A cria <strong>as duas pernas</strong> e já as marca como conciliadas; por isso, ao abrir a conta B, a linha do banco aparece <strong>pendente</strong> e não há lançamento livre para marcar. Na aba <strong>Conciliar</strong> da conta B, a perna aparece na lista da direita com <strong>🔗 perna de transferência já lançada (conciliação #N)</strong>: marque a linha do extrato e a perna e clique em <strong>Conciliar marcados</strong> — o sistema só <strong>vincula</strong> (nenhum lançamento novo, nenhum saldo muda) e a linha fica conciliada. Não misture a perna com outros lançamentos ou títulos. Na aba <strong>Gerar lançamentos</strong>, a linha que já tem a perna mostra o aviso «🔗 transferência já lançada» e pede confirmação antes de gerar de novo (gerar duplicaria o valor nas duas contas). <strong>Desfazer</strong> a conciliação vinculada só devolve a linha a pendente; desfazer a conciliação original (que apaga as duas pernas) também devolve a linha vinculada a pendente. Exige rodar <code>financeiro-conciliacao-transferencia-vinculada.sql</code> uma vez.</li>
+          <li><strong>Corrigir conta pagadora, data de pagamento, juros ou desconto</strong>: errou a conta ou digitou a data da baixa errada? Na lista <strong>Lançamentos sem conciliação</strong>, <strong>clique no lançamento</strong> (como se clica no título para juros/multa): abre a janela «Corrigir lançamento», onde você troca a <strong>conta pagadora</strong> e/ou a <strong>data de pagamento</strong> e, quando há um título único, corrige os <strong>juros/multa e o desconto</strong> dele (o <strong>valor do lançamento de caixa muda junto</strong>, pela diferença, e o motivo vai na observação do título). O lançamento de caixa muda e, quando ele veio da baixa de <strong>um único título</strong>, o título acompanha (mesma conta e data). Vale só para lançamento ainda <strong>sem conciliação</strong> (o já conciliado se corrige desfazendo a conciliação). Datas absurdas são barradas pela trava de datas. Tudo fica na Sentinela, com o antes e o depois.</li>
           <li><strong>3 · Gerar lançamentos</strong>: tarifas, cesta, juros, IOF, rendimentos etc. que o banco lançou e <strong>não estão no contas a pagar</strong>. Marque as linhas e escolha <strong>Gerar com a regra de cada linha</strong> ou
-          <strong>Gerar com a classificação que eu escolher</strong> (empresa, setor, plano de contas e evento são obrigatórios). Cada linha vira um lançamento na Movimentação, com rateio de 100%, já conciliado (um código por linha).
+          <strong>Gerar com a classificação que eu escolher</strong> (empresa, setor, plano de contas e evento são obrigatórios). Cada linha vira um lançamento na Movimentação, com rateio de 100%, já conciliado (um código por linha) <strong>e também um título já quitado</strong> no contas a pagar (se o banco debitou) ou a receber (se creditou), com vencimento e pagamento na data do extrato — assim a informação aparece no lugar certo. A <strong>transferência não gera título</strong>. «Desfazer» a conciliação apaga o lançamento e o título gerados.
+          <strong>Os botões da linha respeitam a regra dela</strong>: linha com regra de <em>transferência</em> só pode usar ⇄ Transferência (Classificar fica desabilitado); linha com regra de <em>classificação</em> só pode usar Classificar (⇄ Transferência fica desabilitado); sem regra, as duas ficam livres.
           Para uma linha só, use o botão <strong>Classificar…</strong> dela: escolha <strong>fornecedor, plano de contas</strong> e confira empresa/setor/evento (a <strong>empresa já vem da conta</strong> — veja "Empresa titular" em Cadastros → Contas correntes — e setor/evento padrão vêm de Parâmetros → Padrões por empresa; o plano de contas não tem padrão e é escolhido na hora).
+          Ao lado de <strong>Fornecedor/cliente</strong>, <strong>Setor</strong> e <strong>Evento</strong> há um botão <strong>+</strong> de <strong>cadastro rápido</strong>: cadastra na hora (setor só administrador/principal; evento pede o nº — já sugerido — e o nome) e o campo já volta preenchido com o item novo.
           Marcando <strong>Lembrar como regra</strong>, a palavra do histórico (sugerida, editável) vira uma regra com o fornecedor e a classificação escolhidos; em seguida o sistema avisa se a regra reconhece <strong>outras linhas pendentes</strong> e oferece gerar todas de uma vez.</li>
           <li><strong>⇄ Transferência</strong>: use quando o dinheiro da linha <strong>veio de outra conta</strong> (PIX, cartões, outro banco) — ou foi para ela. É o botão «Transferência» do Sicon: em vez de um lançamento só, cria <strong>as duas pernas</strong>: no banco, já conciliada com a linha do extrato (entrada se o banco recebeu, saída se enviou), e na outra conta o lançamento contrário (a «baixa»). Você escolhe a <strong>outra conta</strong>, o <strong>plano do lado do banco</strong> (a receita, na entrada) e o <strong>plano da baixa</strong> na outra conta; a empresa vem da conta do banco; setor e evento são opcionais. A data é a do extrato nas duas contas (a da outra conta pode ser trocada numa linha só). Vale também para várias linhas marcadas (<strong>⇄ Transferência das marcadas…</strong>, todas entradas ou todas saídas) e <strong>sem loop</strong>: as 400 linhas «PIX RECEBIDO» viram transferências de uma vez pela regra. As duas pernas carregam o <strong>mesmo código de conciliação</strong>, então <strong>Desfazer</strong> apaga as duas juntas. O que é fixo (a outra conta e o plano da baixa) fica lembrado para a próxima; o plano da receita não, porque muda de recebimento para recebimento.</li>
-          <li><strong>Regras</strong>: cadastre palavras do histórico (TARIFA, CESTA, JUROS, IOF, RENDIMENTO...) com fornecedor e classificação padrão; cada regra vale para <strong>todas as contas</strong> (campo <em>Conta</em> em branco) ou <strong>só para uma conta corrente</strong> (campo preenchido) — útil quando empresa e plano de contas variam por conta. Entre as que reconhecem a linha, a da <strong>conta específica vence a geral</strong>; dentro de cada grupo, a de menor ordem vence. Ao classificar uma linha com «Lembrar como regra», a caixa <strong>Valer só para esta conta</strong> grava a regra só para a conta que está sendo conciliada (desmarcada, vale para todas; a regra geral e a da conta com a mesma palavra são regras separadas). A regra pode ser <strong>parcial</strong>: o que faltar (empresa, setor, plano, evento) é completado pela conta e pelos padrões da empresa; se ainda faltar algo, a linha fica de fora do "gerar por regra".
+          <li><strong>Regras</strong>: cadastre palavras do histórico (TARIFA, CESTA, JUROS, IOF, RENDIMENTO...) com fornecedor e classificação padrão; cada regra vale para <strong>todas as contas</strong> (campo <em>Conta</em> em branco) ou <strong>só para uma conta corrente</strong> (campo preenchido) — útil quando empresa e plano de contas variam por conta. Entre as que reconhecem a linha, a da <strong>conta específica vence a geral</strong>; dentro de cada grupo, a de menor ordem vence. Na aba <strong>Gerar lançamentos</strong>, <strong>clique 2 vezes na regra</strong> mostrada na linha para <strong>alterar</strong> (abre o mesmo editor de Regras) ou <strong>excluir</strong> a regra; criar, alterar e excluir regras ficam registrados na Sentinela. Ao classificar uma linha com «Lembrar como regra», a caixa <strong>Valer só para esta conta</strong> grava a regra só para a conta que está sendo conciliada (desmarcada, vale para todas; a regra geral e a da conta com a mesma palavra são regras separadas). A regra pode ser <strong>parcial</strong>: o que faltar (empresa, setor, plano, evento) é completado pela conta e pelos padrões da empresa; se ainda faltar algo, a linha fica de fora do "gerar por regra".
           A regra tem uma <strong>ação</strong>: <em>Gerar um lançamento</em> (tarifa, juros, rendimento...) ou <em>Transferência de/para outra conta</em> (palavra como «PIX RECEBIDO» ou «RECEBIMENTO REDE» → a outra conta, o plano da baixa nela e, no campo «Plano de contas», o plano do lado do banco; o sentido crédito/débito é obrigatório). Um pagador com classificação diferente (por exemplo uma agência, cujo recebimento não é venda direta) ganha <strong>a sua própria regra com ordem menor</strong> que a regra geral — a de menor ordem vence.</li>
           <li><strong>Data do lançamento = data do extrato</strong>: ao conciliar um lançamento que já estava no caixa com a linha do banco, o lançamento <strong>passa a ter a data do extrato</strong> (se forem várias linhas, a mais recente), pois é quando o banco realmente movimentou. O sistema avisa antes («alterar a data de N lançamento(s)»), <strong>guarda a data anterior</strong> (aparece como «data original» em <strong>Conciliações feitas → Ver</strong> e na auditoria) e <strong>Desfazer</strong> devolve a data anterior. Se o lançamento veio da <strong>baixa de um título</strong>, a <strong>data de pagamento do título</strong> também passa para a do extrato (só quando o sistema identifica um único título naquele pagamento; em caso de dúvida, o título não é alterado). A <strong>data de competência</strong> e o <strong>vencimento</strong> não mudam.</li>
           <li><strong>Conciliações feitas</strong>: lista os códigos (com as linhas e lançamentos de cada um). <strong>Desfazer</strong> devolve as linhas ao pendente e solta os lançamentos; se a conciliação foi gerada a partir do extrato, o lançamento gerado também é apagado.</li>
@@ -3653,14 +4127,19 @@ Cadastre em Cadastros → Contas Correntes (campo «Empresa titular da conta»).
           <li><strong>Lista</strong>: mostra os protocolos de entrada — «Pendente de aceite», «Aceito» ou «Levado ao Sicon» (lote que o Sicon antigo já consumiu). O filtro mostra só os pendentes ou todos.</li>
           <li><strong>Ver notas e aceitar</strong>: abre as notas do lote com o valor, as parcelas e o que será gerado. <strong>Aceitar</strong> grava <strong>tudo de uma vez</strong> (ou nada): <strong>nota com parcelas = um título a pagar por parcela</strong> (valor e vencimento da parcela); <strong>nota sem parcelas = um título com o valor total, vencendo na data de entrada</strong> (compra à vista — depois você baixa ou concilia com o extrato); <strong>nota sem valor não gera título</strong>.</li>
           <li>Cada título entra na <strong>operação da compra</strong> do Estoque (origem «estoque»), então já nasce com o <strong>rateio</strong> (setor, plano de contas, evento) que o Estoque montou. Se a nota ainda não tem operação, ela é criada com o rateio do cabeçalho da nota; <strong>rateio incompleto</strong> (setor/plano/empresa em branco) aparece em amarelo, o título é gerado mesmo assim e você completa em Títulos. O <strong>fornecedor</strong> é a pessoa da nota (ou reaproveitada pelo CNPJ/nome; só é cadastrada se não existir).</li>
+          <li><strong>🔗 Boleto unido</strong>: quando o Estoque juntou várias notas num pagamento, o protocolo mostra o quadro «Boletos unidos» e o aceite gera <strong>um título por boleto</strong> (não um por nota). O título leva os números das notas, e o <strong>rateio</strong> é o de cada nota, na proporção do valor dela. Diferença entre o boleto e a soma das notas entra como <strong>acréscimo</strong> ou <strong>desconto</strong>. Se faltar nota do conjunto no protocolo, ou o valor das notas mudou, o aceite fica bloqueado até o Estoque corrigir.</li>
+          <li><strong>✏️ Revisar valores e pagamento</strong> (protocolo do Estoque e ordem do Staff, antes de aceitar): em cada título dá para mudar o <strong>valor a pagar</strong>, o <strong>vencimento</strong> e a <strong>conta</strong>, e marcar <strong>Quitar</strong> com a data de pagamento (há atalhos para aplicar a todos). O valor diferente do previsto vira <strong>desconto</strong> ou <strong>acréscimo</strong>; a nota do Estoque e a ordem do Staff não mudam. Quitados já entram no caixa; 2 ou mais quitados no mesmo aceite formam um <strong>lote</strong> (desfazer a baixa do lote reabre todos). Para desfazer o aceite, primeiro desfaça as baixas.</li>
           <li><strong>Marcar como já lançado (sem gerar títulos)</strong>: para protocolos <strong>antigos</strong> que já foram lançados por outro meio — só tira da fila, sem criar nada.</li>
+          <li><strong>💲 Financeiro direto (parâmetro do Estoque)</strong>: se a unidade ligou «Gerar o financeiro direto» (Estoque → Cadastros → Parâmetros), os títulos das notas <strong>já estão em Títulos desde que o Estoque gravou as parcelas</strong> — alterar a parcela lá atualiza o título aqui (enquanto não estiver pago). Nesse caso o protocolo é só <strong>comprovação de recebimento dos documentos</strong>: o botão vira <strong>✅ Confirmar recebimento dos documentos</strong>, não há «Revisar valores e pagamento» (revise direto em Títulos) e o sistema só cria o título que por acaso faltar (nota sem parcelas, por exemplo). A situação aparece como «Recebimento confirmado» e <strong>desfazer a confirmação não apaga os títulos</strong>. Precisa do arquivo <code>estoque-financeiro-direto.sql</code> rodado.</li>
           <li><strong>Desfazer o aceite</strong>: apaga os títulos que o aceite gerou e devolve o protocolo a «pendente». <strong>Só vale se nenhum deles foi pago ou baixado</strong> (desfaça as baixas antes).</li>
           <li>Depois de aceito, o Estoque <strong>não deixa desfazer o protocolo</strong> e o script do Sicon o ignora. Precisa do arquivo <code>financeiro-protocolo-estoque.sql</code> rodado no Supabase.</li>
         </ul>
       ` },
       { id: 'cadastros', titulo: 'Cadastros', corpo: `
         <p>Listas base que alimentam os formulários de Título e Movimentação — escolha a entidade no
-        seletor do topo pra ver/cadastrar cada uma:</p>
+        seletor do topo pra ver/cadastrar cada uma. O campo <strong>🔍 Buscar nesta lista</strong> ao lado do seletor
+        filtra a tabela escolhida enquanto você digita — por parte do nome, código ou CNPJ/CPF (sem diferenciar
+        maiúscula nem acento; com várias palavras, todas precisam aparecer) — e mostra «N de M» cadastros:</p>
         <ul>
           <li><strong>Pessoas</strong> — clientes e fornecedores (quem recebe ou é pago).</li>
           <li><strong>Empresas</strong> — a "marca"/CNPJ dentro da unidade que está pagando ou recebendo
@@ -3856,15 +4335,53 @@ Cadastre em Cadastros → Contas Correntes (campo «Empresa titular da conta»).
     renderizarParametrosEmpresas();
   }
 
+  // =================================================================
+  // SINCRONIZAR DADOS (27/11/2026) -- busca de novo no servidor o que outros usuários/telas mudaram, SEM recarregar a página
+  // (não perde filtros, a aba aberta, a conta do extrato nem a conciliação em andamento). Faz a mesma carga da abertura da tela
+  // (cadastros, parâmetros, títulos em aberto + baixados recentes, movimentações) e depois atualiza os dados da aba que está aberta.
+  // =================================================================
+  let sincronizando = false;
+  async function sincronizarDados(ev){
+    if(sincronizando) return;
+    const ativa = ((document.querySelector('.tab-app-btn.active') || {}).dataset || {}).appTab || '';
+    if((ativa === 'parametros' || ativa === 'cadastros') && !confirm('Sincronizar vai recarregar esta tela do servidor e descartar o que você digitou e ainda não salvou aqui. Continuar?')) return;
+    const completo = !!(ev && ev.shiftKey), btn = document.getElementById('btnSincronizar'), info = document.getElementById('sincronizarInfo');
+    sincronizando = true; btn.disabled = true; btn.textContent = '⏳ Sincronizando…'; info.style.color = ''; info.textContent = '';
+    try{
+      const tinhaPagos = !!titulosPagosCache;
+      if(completo) invalidarTitulosPagos();
+      await carregarTudo();                                  // cadastros, parâmetros, títulos e movimentações
+      if(completo && tinhaPagos) garantirTitulosPagos();     // refaz os baixados em segundo plano (são milhares)
+      // dados da aba aberta (as que guardam uma cópia própria)
+      if(ativa === 'dashboard') renderizarDashboardFinanceiro();
+      else if(ativa === 'extrato' && extEstado.iniciado) await extRecarregar();
+      else if(ativa === 'conciliacao' && concEstado.iniciado && ['conciliar', 'gerar', 'feitas'].includes(concEstado.aba)) await concRender();
+      else if(ativa === 'protocolos') await iniciarProtocolos();
+      else if(ativa === 'ordens_staff') await ordsIniciar();
+      else if(ativa === 'diario') await diaCarregar();
+      const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      info.textContent = '✓ atualizado às ' + hora + (completo ? ' (completo)' : '');
+    }catch(e){
+      console.error(e); info.style.color = 'var(--danger)'; info.textContent = '⚠ não consegui sincronizar: ' + ((e && e.message) || e);
+    }finally{ sincronizando = false; btn.disabled = false; btn.textContent = '🔄 Sincronizar dados'; }
+  }
+  document.getElementById('btnSincronizar').addEventListener('click', sincronizarDados);
+
   function preencherSelectsFixos(){
+    const valorAtual = (id) => { const el = document.getElementById(id); return el ? el.value : ''; };
+    const antes = { t_origem: valorAtual('t_origem'), m_origem: valorAtual('m_origem'), filtroContaMov: valorAtual('filtroContaMov') };   // a sincronização repete esta carga: mantém o que já estava escolhido
     const optionsModulos = todosModulos.map(m => `<option value="${m.chave}">${escapeHtml(m.nome)}</option>`).join('');
     document.getElementById('t_origem').innerHTML = optionsModulos;
     document.getElementById('m_origem').innerHTML = optionsModulos;
-    document.getElementById('t_origem').value = 'manual';
-    document.getElementById('m_origem').value = 'manual';
+    const escolher = (id, valor) => { const el = document.getElementById(id); el.value = valor; if(el.value !== valor) el.value = ''; };
+    escolher('t_origem', antes.t_origem || 'manual');
+    escolher('m_origem', antes.m_origem || 'manual');
+    if(!document.getElementById('t_origem').value) document.getElementById('t_origem').value = 'manual';
+    if(!document.getElementById('m_origem').value) document.getElementById('m_origem').value = 'manual';
 
     const optionsContas = todasContas.map(c => `<option value="${c.id}">${escapeHtml(c.nome)}</option>`).join('');
     document.getElementById('filtroContaMov').innerHTML = '<option value="">Todas as contas</option>' + optionsContas;
+    if(antes.filtroContaMov) escolher('filtroContaMov', antes.filtroContaMov);
   }
 
   // -----------------------------------------------------------------
@@ -4666,6 +5183,7 @@ Cadastre em Cadastros → Contas Correntes (campo «Empresa titular da conta»).
   document.getElementById('btnSalvarAjustesParcelas').addEventListener('click', async () => {
     const linhas = document.querySelectorAll('[data-linha-parcela-vinculada]');
     const btn = document.getElementById('btnSalvarAjustesParcelas');
+    for(const linha of linhas){ const iv = linha.querySelector('[data-campo-vinc="vencimento"]'); if(iv.disabled) continue; const eV = await erroVencimentoDigitado(iv.value, 'vencimento da parcela', iv.defaultValue); if(eV){ alert(eV); return; } }
     btn.disabled = true; btn.textContent = 'Salvando...';
     try{
       let qtdAjustadas = 0;
@@ -4770,7 +5288,7 @@ Cadastre em Cadastros → Contas Correntes (campo «Empresa titular da conta»).
     document.getElementById('t_valor').value = '';
     document.getElementById('t_desconto').value = 0;
     document.getElementById('t_acrescimo').value = 0;
-    document.getElementById('t_vencimento').value = new Date().toISOString().slice(0, 10);
+    document.getElementById('t_vencimento').value = new Date().toISOString().slice(0, 10); document.getElementById('t_vencimento').dataset.original = '';
     document.getElementById('t_minimo_dias_vencimento').value = -30;
     document.getElementById('t_competencia').value = mesAtualLocal();   // padrão: mês atual (editável)
     document.getElementById('t_pagamento').value = '';
@@ -4804,7 +5322,7 @@ Cadastre em Cadastros → Contas Correntes (campo «Empresa titular da conta»).
       document.getElementById('t_valor').value = t.valor_titulo;
       document.getElementById('t_desconto').value = t.descontos || 0;
       document.getElementById('t_acrescimo').value = t.acrescimos || 0;
-      document.getElementById('t_vencimento').value = t.data_vencimento || '';
+      document.getElementById('t_vencimento').value = t.data_vencimento || ''; document.getElementById('t_vencimento').dataset.original = t.data_vencimento || '';
       document.getElementById('t_competencia').value = t.data_competencia ? t.data_competencia.slice(0, 7) : '';
       document.getElementById('t_pagamento').value = t.data_pagamento || '';
       document.getElementById('t_conta_pagamento').value = t.id_conta_pagamento || '';
@@ -5081,12 +5599,43 @@ async function carregarPodeCadastrarSetor(unidadeId, regraLocal) {
 }
 const MSG_SEM_PERMISSAO_SETOR = 'Somente administradores ou o usuário principal podem cadastrar setores e subsetores.';
 
-  function abrirCriacaoRapida(tipoCampo, inputBusca, inputOculto){
+  // aoSalvar (opcional): função chamada com o registro salvo, no lugar do preenchimento padrão (que guarda o CÓDIGO no campo oculto)
+  function abrirCriacaoRapida(tipoCampo, inputBusca, inputOculto, aoSalvar){
     if(tipoCampo === 'setor' && !podeCadastrarSetorFlag){ alert(MSG_SEM_PERMISSAO_SETOR); return; }
-    origemCriacaoRapida = { entidade: ENTIDADE_POR_TIPO_CAMPO[tipoCampo], inputBusca, inputOculto };
+    origemCriacaoRapida = { entidade: ENTIDADE_POR_TIPO_CAMPO[tipoCampo], inputBusca, inputOculto, aoSalvar: aoSalvar || null };
     document.getElementById('seletorEntidadeCadastro').value = origemCriacaoRapida.entidade;
     abrirModalCadastro(null);
   }
+
+  // CADASTRO RÁPIDO DE EVENTO (27/11/2026): sugere o próximo nº (maior da unidade + 1), recusa nº repetido e devolve o nº ao campo que abriu
+  let eventoRapidoCb = null;
+  function abrirEventoRapido(aoSalvar){
+    eventoRapidoCb = aoSalvar || null;
+    document.getElementById('evr_nome').value = ''; document.getElementById('evr_numero').value = ''; document.getElementById('evr_msg').textContent = '';
+    document.getElementById('modalEventoRapido').classList.add('show');
+    document.getElementById('evr_nome').focus();
+    sb.from('eventos').select('numero_evento').eq('unidade_negocio_id', agenciaId).not('numero_evento', 'is', null).order('numero_evento', { ascending: false }).limit(1)
+      .then(({ data }) => { const el = document.getElementById('evr_numero'); if(!el.value) el.value = (data && data.length ? Number(data[0].numero_evento) : 0) + 1; });
+  }
+  document.getElementById('btnEvrFechar').addEventListener('click', () => document.getElementById('modalEventoRapido').classList.remove('show'));
+  document.getElementById('btnEvrSalvar').addEventListener('click', async () => {
+    const msg = document.getElementById('evr_msg'), btn = document.getElementById('btnEvrSalvar'); msg.textContent = '';
+    const nome = document.getElementById('evr_nome').value.trim(), numero = Number(document.getElementById('evr_numero').value);
+    if(!nome){ msg.textContent = 'Informe o nome do evento.'; return; }
+    if(!Number.isInteger(numero) || numero <= 0){ msg.textContent = 'O nº do evento precisa ser um número inteiro positivo.'; return; }
+    btn.disabled = true; btn.textContent = 'Salvando...';
+    try{
+      const { data: igual, error: eBusca } = await sb.from('eventos').select('id, nome').eq('unidade_negocio_id', agenciaId).eq('numero_evento', numero).limit(1);
+      if(eBusca) throw new Error(eBusca.message);
+      if(igual && igual.length){ msg.textContent = `Já existe o evento nº ${numero} («${igual[0].nome}»). Escolha outro número.`; return; }
+      const { error } = await sb.from('eventos').insert({ unidade_negocio_id: agenciaId, nome, numero_evento: numero, ativo: true });
+      if(error) throw new Error(error.message);
+      await registrarSentinela('financeiro_evento_cadastrado', `Cadastro rápido (Conciliação): evento nº ${numero} «${nome}»`);
+      document.getElementById('modalEventoRapido').classList.remove('show');
+      const cb = eventoRapidoCb; eventoRapidoCb = null; if(cb) cb(numero);
+    } catch(e){ msg.textContent = 'Não consegui cadastrar: ' + e.message; }
+    finally { btn.disabled = false; btn.textContent = 'Cadastrar evento'; }
+  });
 
   async function buscarEventosParaRateio(termo){
     const { data, error } = await sb.from('eventos').select('numero_evento, nome').eq('unidade_negocio_id', agenciaId)
@@ -5101,11 +5650,23 @@ const MSG_SEM_PERMISSAO_SETOR = 'Somente administradores ou o usuário principal
   }
   function ligarBuscaAutocomplete(inputBusca, inputOculto, listaResultados, buscarFn, propriedadeGuardada){
     propriedadeGuardada = propriedadeGuardada || 'codigo'; // 'codigo' pra campos de texto livre (evento/equipamento), 'id' pra chave estrangeira (setor/plano/empresa/pessoa)
+    // O campo guarda o texto «código — nome» depois de escolher. Se esse texto voltar a ser buscado inteiro (campo já preenchido com o padrão da
+    // unidade, evento 'input' do navegador/autopreenchimento, ajuste de uma letra), a busca por «1 — Banco» não casa com código NEM nome e dizia
+    // «Nada encontrado» mesmo com a conta certa na lista (09/12/2026): agora tenta também só a parte do nome e, se o texto é exatamente
+    // «código — nome» de UM item, mantém esse item escolhido em vez de zerar a seleção.
+    const buscarTolerante = async (termo) => {
+      let res = await buscarFn(termo);
+      if(!res.length && termo.includes(' — ')) res = await buscarFn(termo.split(' — ').slice(1).join(' — ').trim());
+      const igual = res.filter(r => `${r.codigo} — ${r.nome}`.toLowerCase() === termo.toLowerCase());
+      return { res, unico: igual.length === 1 ? igual[0] : null };
+    };
+    const escolher = (r) => { inputBusca.value = `${r.codigo} — ${r.nome}`; inputOculto.value = propriedadeGuardada === 'id' ? String(r.id ?? '') : String(r.codigo); inputOculto.dispatchEvent(new Event('change')); };
     inputBusca.addEventListener('input', async () => {
       const termo = inputBusca.value.trim();
       inputOculto.value = ''; // se a pessoa digitar de novo sem escolher, invalida o valor anterior
       if(!termo){ listaResultados.classList.remove('show'); listaResultados.innerHTML = ''; return; }
-      const resultados = await buscarFn(termo);
+      const { res: resultados, unico } = await buscarTolerante(termo);
+      if(unico && inputBusca.value.trim() === termo){ escolher(unico); listaResultados.classList.remove('show'); listaResultados.innerHTML = ''; return; }
       if(!resultados.length){ listaResultados.innerHTML = '<div class="sugestao-autocomplete-vazia">Nada encontrado.</div>'; listaResultados.classList.add('show'); return; }
       listaResultados.innerHTML = resultados.map(r => `<div class="sugestao-autocomplete" data-codigo="${escapeHtml(r.codigo)}" data-nome="${escapeHtml(r.nome)}" data-id="${escapeHtml(r.id ?? '')}">${escapeHtml(r.codigo)} — ${escapeHtml(r.nome)}</div>`).join('');
       listaResultados.classList.add('show');
@@ -5119,6 +5680,11 @@ const MSG_SEM_PERMISSAO_SETOR = 'Somente administradores ou o usuário principal
         });
       });
     });
+    // saiu do campo com o texto «código — nome» de um item mas sem seleção gravada: resolve agora (evita «Informe a conta» com a conta à vista)
+    inputBusca.addEventListener('blur', () => setTimeout(async () => {
+      const termo = inputBusca.value.trim(); if(!termo || inputOculto.value) return;
+      const { unico } = await buscarTolerante(termo); if(unico && !inputOculto.value) escolher(unico);
+    }, 250));
     document.addEventListener('click', (e) => {
       if(!inputBusca.contains(e.target) && !listaResultados.contains(e.target)) listaResultados.classList.remove('show');
     });
@@ -5425,6 +5991,28 @@ const MSG_SEM_PERMISSAO_SETOR = 'Somente administradores ou o usuário principal
   // -----------------------------------------------------------------
   // SALVAR TÍTULO
   // -----------------------------------------------------------------
+  /* TRAVA DE DATAS DE VENCIMENTO (09/12/2026) — espelha servir-trava-datas-vencimento.sql: o vencimento não pode ficar mais de 400 dias no passado
+     nem mais de 1825 no futuro (limites por unidade em servir_trava_datas; sem a tabela, vale o padrão). Só confere data NOVA ou ALTERADA (isoOriginal = a que já estava gravada). */
+  let travaDatas = null;
+  async function carregarTravaDatas() {
+      if (travaDatas) return travaDatas;
+      travaDatas = { ativa: true, passado: 400, futuro: 1825 };
+      try {
+          const { data, error } = await sb.from('servir_trava_datas').select('ativa, vencimento_passado_dias, vencimento_futuro_dias').eq('unidade_negocio_id', agenciaId).maybeSingle();
+          if (!error && data) travaDatas = { ativa: data.ativa !== false, passado: data.vencimento_passado_dias, futuro: data.vencimento_futuro_dias };
+      } catch (_) { /* sem a tabela: padrão */ }
+      return travaDatas;
+  }
+  async function erroVencimentoDigitado(iso, rotulo, isoOriginal) {
+      if (!iso || iso === isoOriginal) return '';
+      const t = await carregarTravaDatas(); if (!t.ativa) return '';
+      const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+      const dias = Math.round((new Date(iso + 'T00:00:00') - hoje) / 86400000), br = String(iso).split('-').reverse().join('/');
+      if (isNaN(dias)) return 'Data de ' + rotulo + ' inválida.';
+      if (dias < -t.passado) return `Data de ${rotulo} inválida (${br}): está a mais de ${t.passado} dias no passado. Confira o ano digitado.`;
+      if (dias > t.futuro) return `Data de ${rotulo} inválida (${br}): está a mais de ${t.futuro} dias no futuro. Confira o ano digitado.`;
+      return '';
+  }
   async function salvarTituloParcelado(){
     const valorTotal = parseFloat(document.getElementById('t_valor_total_parcelado').value) || 0;
     const qtd = parseInt(document.getElementById('t_qtd_parcelas').value) || 0;
@@ -5433,6 +6021,7 @@ const MSG_SEM_PERMISSAO_SETOR = 'Somente administradores ou o usuário principal
     if(!valorTotal || valorTotal <= 0){ alert('Informe o valor total.'); return; }
     if(!qtd || qtd < 2){ alert('Informe pelo menos 2 parcelas.'); return; }
     if(!dataPrimeira){ alert('Informe o vencimento da 1ª parcela.'); return; }
+    { const eV = await erroVencimentoDigitado(dataPrimeira, 'vencimento da 1ª parcela'); if(eV){ alert(eV); return; } }
     if(!document.getElementById('t_conta_pagamento').value){ alert('Informe a conta de pagamento.'); return; }
 
     const erroRateioParcelado = validarLinhasRateio(lerLinhasRateio('t_caixa_rateio'));
@@ -5479,6 +6068,7 @@ const MSG_SEM_PERMISSAO_SETOR = 'Somente administradores ou o usuário principal
         btn.disabled = false; btn.textContent = 'Salvar título';
         return;
       }
+      for(const l of linhasParcelas){ const eV = await erroVencimentoDigitado(l.vencimento, 'vencimento da parcela'); if(eV){ alert(eV); btn.disabled = false; btn.textContent = 'Salvar título'; return; } }
       for(let i = 0; i < qtd; i++){
         const vencimentoISO = linhasParcelas[i].vencimento;
         await sb.from('financeiro_titulos').insert({
@@ -5543,6 +6133,7 @@ const MSG_SEM_PERMISSAO_SETOR = 'Somente administradores ou o usuário principal
     const vencimento = document.getElementById('t_vencimento').value;
     if(!valor || valor <= 0){ alert('Informe um valor válido.'); return; }
     if(!vencimento){ alert('Informe a data de vencimento.'); return; }
+    { const eV = await erroVencimentoDigitado(vencimento, 'vencimento do título', document.getElementById('t_vencimento').dataset.original || ''); if(eV){ alert(eV); return; } }
     if(!document.getElementById('t_conta_pagamento').value){ alert('Informe a conta de pagamento.'); return; }
 
     const erroRateio = validarLinhasRateio(lerLinhasRateio('t_caixa_rateio'));
@@ -5869,6 +6460,16 @@ const MSG_SEM_PERMISSAO_SETOR = 'Somente administradores ou o usuário principal
     const loteId = btn.dataset.loteId;
     const tituloId = Number(btn.dataset.tituloId);
 
+    // (27/11/2026) lançamento CONCILIADO com o extrato não pode ser apagado por aqui (deixaria a linha do extrato «conciliada» sem lançamento):
+    // vale também para o lançamento gerado pela conciliação, que agora tem título. Primeiro desfaz-se a conciliação.
+    const movAtualDesf = todasMovimentacoes.find(x => x.id === movimentacaoIdAtual);
+    let codConc = movAtualDesf && movAtualDesf.cod_conciliacao != null ? movAtualDesf.cod_conciliacao : null;
+    if(codConc == null && loteId){
+      const { data: concLote } = await sb.from('financeiro_movimentacao_contas').select('cod_conciliacao').eq('lote_baixa_id', loteId).not('cod_conciliacao', 'is', null).limit(1);
+      if(concLote && concLote.length) codConc = concLote[0].cod_conciliacao;
+    }
+    if(codConc != null){ alert(`Este lançamento está CONCILIADO com o extrato bancário (código #${codConc}), então a baixa não pode ser desfeita por aqui.\n\nPara desfazer, use Conciliação bancária → Conciliações feitas → Desfazer (a conciliação #${codConc}).`); return; }
+
     if(loteId){
       // faz parte de um lote -- reaproveita a mesma lógica de desfazer o lote inteiro
       const { data: titulosDoLote } = await sb.from('financeiro_titulos').select('id, codigo, titulo, operacao_id, descricao_avulsa, pessoa(nome)').eq('lote_baixa_id', loteId);
@@ -6083,7 +6684,8 @@ const MSG_SEM_PERMISSAO_SETOR = 'Somente administradores ou o usuário principal
   let dadosCadastroAtual = [];
   let cadastroIdAtual = null;
 
-  document.getElementById('seletorEntidadeCadastro').addEventListener('change', renderizarListaCadastro);
+  document.getElementById('seletorEntidadeCadastro').addEventListener('change', () => { document.getElementById('buscaCadastro').value = ''; renderizarListaCadastro(); });
+  document.getElementById('buscaCadastro').addEventListener('input', desenharListaCadastro);
   document.getElementById('btnNovoCadastro').addEventListener('click', () => abrirModalCadastro(null));
 
   // =================================================================
@@ -6202,14 +6804,33 @@ const MSG_SEM_PERMISSAO_SETOR = 'Somente administradores ou o usuário principal
     const entidade = document.getElementById('seletorEntidadeCadastro').value;
     const campoPrincipal = CAMPO_PRINCIPAL_POR_ENTIDADE[entidade];
     const campoOrdenacao = entidade === 'servir_feriados_regionais' ? 'mes' : campoPrincipal;
-    const { data, error } = await sb.from(entidade).select('*').eq('unidade_negocio_id', agenciaId).eq('ativo', true).order(campoOrdenacao);
+    // em páginas (o cadastro de pessoas passa de mil linhas); «id» no fim da ordenação mantém as páginas estáveis
+    const { data, error } = await buscarTodasLinhas(() => sb.from(entidade).select('*').eq('unidade_negocio_id', agenciaId).eq('ativo', true).order(campoOrdenacao).order('id'));
     const lista = document.getElementById('listaCadastroGenerico');
-    if(error){ lista.innerHTML = `<div class="vazio">Erro: ${escapeHtml(error.message)}</div>`; return; }
+    if(error){ lista.innerHTML = `<div class="vazio">Erro: ${escapeHtml(error.message)}</div>`; document.getElementById('contagemCadastro').textContent = ''; return; }
+    if(document.getElementById('seletorEntidadeCadastro').value !== entidade) return;   // trocou de tabela enquanto carregava
     dadosCadastroAtual = data || [];
     if(entidade === 'servir_feriados_regionais') dadosCadastroAtual.sort((a, b) => (Number(a.mes) - Number(b.mes)) || (Number(a.dia) - Number(b.dia)));
-    if(!dadosCadastroAtual.length){ lista.innerHTML = '<div class="vazio">Nenhum registro ainda.</div>'; return; }
+    desenharListaCadastro();
+  }
+  // desenha a lista já carregada, aplicando a busca (sem diferenciar maiúscula/acento; várias palavras = todas precisam aparecer)
+  function desenharListaCadastro(){
+    const entidade = document.getElementById('seletorEntidadeCadastro').value;
+    const campoPrincipal = CAMPO_PRINCIPAL_POR_ENTIDADE[entidade];
+    const lista = document.getElementById('listaCadastroGenerico');
+    const contagem = document.getElementById('contagemCadastro');
+    if(!dadosCadastroAtual.length){ lista.innerHTML = '<div class="vazio">Nenhum registro ainda.</div>'; contagem.textContent = ''; return; }
+    const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    const termos = norm(document.getElementById('buscaCadastro').value).split(/\s+/).filter(Boolean);
+    const soDigitos = (s) => String(s ?? '').replace(/\D/g, '');
+    const itens = !termos.length ? dadosCadastroAtual : dadosCadastroAtual.filter(item => {
+      const palheiro = norm([item[campoPrincipal], item.nome, item.descricao, item.codigo, item.documento, item.apelido, item.cidade].filter(v => v != null).join(' ')) + ' ' + soDigitos(item.documento);
+      return termos.every(t => palheiro.includes(t) || (soDigitos(t) && soDigitos(t) === t && soDigitos(item.documento).includes(t)));
+    });
+    contagem.textContent = termos.length ? `${itens.length} de ${dadosCadastroAtual.length}` : `${dadosCadastroAtual.length} cadastro(s)`;
+    if(!itens.length){ lista.innerHTML = '<div class="vazio">Nenhum cadastro encontrado para essa busca.</div>'; return; }
     const nomesMesesAbrev = ['', 'Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
-    lista.innerHTML = dadosCadastroAtual.map(item => {
+    lista.innerHTML = itens.map(item => {
       if(entidade === 'servir_feriados_regionais'){
         const dataFormatada = String(item.dia).padStart(2, '0') + '/' + nomesMesesAbrev[Number(item.mes)];
         return `
@@ -6221,7 +6842,7 @@ const MSG_SEM_PERMISSAO_SETOR = 'Somente administradores ou o usuário principal
       return `
         <div class="cadastro-row" data-abrir-cadastro="${item.id}">
           <div class="cadastro-thumb">${escapeHtml((item[campoPrincipal] || '?').slice(0, 2).toUpperCase())}</div>
-          <div class="cadastro-info"><div class="principal">${escapeHtml(item[campoPrincipal] ?? '—')}</div></div>
+          <div class="cadastro-info"><div class="principal">${escapeHtml(item[campoPrincipal] ?? '—')}</div>${(item.codigo != null || item.documento) ? `<div class="meta">${[item.codigo != null ? 'Cód. ' + escapeHtml(item.codigo) : '', item.documento ? escapeHtml(item.documento) : ''].filter(Boolean).join(' · ')}</div>` : ''}</div>
         </div>`;
     }).join('');
     lista.querySelectorAll('[data-abrir-cadastro]').forEach(row => row.addEventListener('click', () => abrirModalCadastro(row.dataset.abrirCadastro)));
@@ -6298,7 +6919,10 @@ const MSG_SEM_PERMISSAO_SETOR = 'Somente administradores ou o usuário principal
       await renderizarListaCadastro();
       if(['unidade_setores', 'unidade_plano_de_contas', 'financeiro_contas_correntes', 'empresas', 'pessoa', 'servir_feriados_regionais'].includes(entidade)) await carregarTudo();
 
-      if(origemCriacaoRapida && origemCriacaoRapida.entidade === entidade){
+      if(origemCriacaoRapida && origemCriacaoRapida.entidade === entidade && origemCriacaoRapida.aoSalvar){
+        const cb = origemCriacaoRapida.aoSalvar; origemCriacaoRapida = null;
+        try{ cb(registroSalvo); } catch(e){ console.error(e); }
+      } else if(origemCriacaoRapida && origemCriacaoRapida.entidade === entidade){
         const nomeCampoPrincipal = CAMPO_PRINCIPAL_POR_ENTIDADE[entidade];
         const codigo = String(registroSalvo.codigo ?? registroSalvo.id);
         origemCriacaoRapida.inputBusca.value = `${codigo} — ${registroSalvo[nomeCampoPrincipal]}`;
@@ -6752,6 +7376,56 @@ const MSG_SEM_PERMISSAO_SETOR = 'Somente administradores ou o usuário principal
   });
 
   checkSession();
+</script>
+<script>
+/* POP-UPS MÓVEIS (09/12/2026): arraste qualquer pop-up pela faixa do topo (título) para tirá-lo da frente do que está lendo.
+   Vale para todo .modal-caixa (Estoque) e .modal-lista (Financeiro/Staff), inclusive os criados depois. Ao fechar, volta ao centro. */
+(function(){
+  const CAIXA = '.modal-caixa, .modal-lista', FAIXA = 54, INTERATIVO = 'button,input,select,textarea,a,label,canvas,iframe,[contenteditable="true"]';
+  const movidos = new Set(); let arr = null;
+  const naFaixa = (e, box) => {
+    if(!box || e.target.closest(INTERATIVO)) return false;
+    const r = box.getBoundingClientRect();
+    return e.clientY - r.top <= FAIXA && e.clientX < r.left + box.clientWidth;   // não pega a barra de rolagem
+  };
+  document.addEventListener('mousemove', (e) => {
+    if(arr) return; const box = e.target.closest && e.target.closest(CAIXA);
+    document.querySelectorAll('[data-popup-cursor]').forEach(b => { if(b !== box){ b.style.cursor = ''; b.removeAttribute('data-popup-cursor'); } });
+    if(box && naFaixa(e, box)){ box.style.cursor = 'move'; box.setAttribute('data-popup-cursor', '1'); }
+    else if(box && box.hasAttribute('data-popup-cursor')){ box.style.cursor = ''; box.removeAttribute('data-popup-cursor'); }
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if(e.button !== 0 || (e.pointerType && e.pointerType === 'touch')) return;
+    const box = e.target.closest && e.target.closest(CAIXA); if(!naFaixa(e, box)) return;
+    const x0 = box._pmX || 0, y0 = box._pmY || 0, r = box.getBoundingClientRect();
+    arr = { box, sx: e.clientX, sy: e.clientY, x0, y0, base: { l: r.left - x0, t: r.top - y0, w: r.width }, mexeu: false };
+    document.body.style.userSelect = 'none';
+  });
+  document.addEventListener('pointermove', (e) => {
+    if(!arr) return;
+    let x = arr.x0 + e.clientX - arr.sx, y = arr.y0 + e.clientY - arr.sy;
+    if(!arr.mexeu && Math.abs(e.clientX - arr.sx) + Math.abs(e.clientY - arr.sy) < 4) return;
+    arr.mexeu = true;
+    // mantém uma parte do cabeçalho sempre à vista
+    x = Math.min(Math.max(x, 90 - arr.base.l - arr.base.w), innerWidth - 90 - arr.base.l);
+    y = Math.min(Math.max(y, -arr.base.t), innerHeight - 44 - arr.base.t);
+    arr.box._pmX = x; arr.box._pmY = y; arr.box.style.translate = x + 'px ' + y + 'px'; movidos.add(arr.box);
+  });
+  const soltar = () => {
+    if(!arr) return; document.body.style.userSelect = '';
+    if(arr.mexeu){   // soltar fora da caixa dispararia o «clicar fora fecha»: engole esse clique
+      const engolir = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
+      window.addEventListener('click', engolir, { capture: true, once: true }); setTimeout(() => window.removeEventListener('click', engolir, true), 0);
+    }
+    arr = null;
+  };
+  document.addEventListener('pointerup', soltar); document.addEventListener('pointercancel', soltar);
+  // pop-up fechado → volta ao centro na próxima abertura
+  new MutationObserver(() => {
+    if(!movidos.size) return;
+    movidos.forEach(b => { if(!b.isConnected || b.getClientRects().length === 0){ b.style.translate = ''; b._pmX = 0; b._pmY = 0; movidos.delete(b); } });
+  }).observe(document.body, { attributes: true, attributeFilter: ['class', 'style'], subtree: true });
+})();
 </script>
 </body>
 </html>
