@@ -644,7 +644,12 @@
           <!-- ================= CONCILIAÇÃO BANCÁRIA ================= -->
           <div class="panel-app" id="app-panel-conciliacao">
             <div class="filtros">
-              <select id="concConta" style="min-width:240px;"><option value="">Escolha a conta...</option></select>
+              <span class="campo-autocomplete" style="display:inline-block; min-width:320px;">
+                <input type="text" id="concContaBusca" placeholder="🔎 Conta: digite o nome ou o código..." autocomplete="off" style="width:100%; padding-right:34px;" title="Pesquise a conta do banco pelo nome ou pelo código">
+                <button type="button" id="concContaLimpar" title="Trocar de conta (limpa o campo e mostra a lista)" style="position:absolute; right:6px; top:50%; transform:translateY(-50%); border:none; background:none; color:var(--muted); cursor:pointer; font-size:.95rem; padding:4px 6px;">✕</button>
+                <div class="lista-sugestoes-autocomplete" id="concContaLista" style="max-height:340px;"></div>
+              </span>
+              <select id="concConta" style="display:none;"><option value="">Escolha a conta...</option></select>
               <label style="font-size:.8rem; color:var(--muted); display:flex; align-items:center; gap:4px;">De <input type="date" id="concDe" style="padding:8px;"></label>
               <label style="font-size:.8rem; color:var(--muted); display:flex; align-items:center; gap:4px;">Até <input type="date" id="concAte" style="padding:8px;"></label>
               <button class="ext-chip" data-conc-atalho="mes">Mês</button>
@@ -1807,10 +1812,10 @@
       const opt = (arr, cur, rot) => '<option value="">— escolha —</option>' + arr.map(x => `<option value="${x.id}" ${String(cur) === String(x.id) ? 'selected' : ''}>${escapeHtml(rot(x))}</option>`).join('');
       const pagos = [...titulos.values()].filter(t => t.data_pagamento).length;
       document.getElementById('ordsDetalhe').innerHTML = `
-        <p class="ext-nota" style="margin:0 0 10px;">Pagar em <strong>${formatarData(o.vencimento)}</strong>${o.competencia ? ' · competência ' + String(o.competencia).slice(5, 7) + '/' + String(o.competencia).slice(0, 4) : ''}${o.evento_padrao ? ' · evento padrão <strong>' + escapeHtml(o.evento_padrao) + '</strong>' : ''}${o.status === 'aceita' ? ` · <strong>${pagos}</strong> de ${itens.length} título(s) já pago(s)` : ''}</p>
+        <p class="ext-nota" style="margin:0 0 10px;">Pagar em <strong>${formatarData(o.vencimento)}</strong>${itens.some(i => i.vencimento && i.vencimento !== o.vencimento) ? ' <strong>(itens com vencimento previsto próprio — veja a tabela)</strong>' : ''}${o.competencia ? ' · competência ' + String(o.competencia).slice(5, 7) + '/' + String(o.competencia).slice(0, 4) : ''}${o.evento_padrao ? ' · evento padrão <strong>' + escapeHtml(o.evento_padrao) + '</strong>' : ''}${o.status === 'aceita' ? ` · <strong>${pagos}</strong> de ${itens.length} título(s) já pago(s)` : ''}</p>
         ${o.status === 'enviada' && semEvento ? `<div style="background:#FFF3E0; color:#8A5E12; border-radius:8px; padding:8px 12px; margin-bottom:10px; font-size:.8rem;">⚠️ ${semEvento} item(ns) sem evento do Financeiro. Devolva a ordem ao Staff (ou peça para informar o evento padrão) antes de aceitar.</div>` : ''}
         <div class="ext-tabela-wrap" style="max-height:34vh; overflow:auto;"><table class="ext-tabela"><thead><tr><th>Favorecido</th><th>Detalhe</th><th>Evento</th>${algumItemClass ? '<th>Empresa</th><th>Plano de contas</th>' : ''}${algumItemSetor ? '<th>Setor</th>' : ''}<th class="num">Valor</th>${o.status === 'aceita' ? '<th>Título</th>' : ''}</tr></thead><tbody>
-          ${itens.map(i => { const t = titulos.get(i.titulo_id); return `<tr><td>${escapeHtml(i.pessoa ? (i.pessoa.codigo != null ? i.pessoa.codigo + ' — ' : '') + i.pessoa.nome : '#' + i.pessoa_id)}</td><td>${escapeHtml(i.descricao || '')}</td><td>${escapeHtml(i.evento_codigo || o.evento_padrao || '—')}</td>${algumItemClass ? `<td>${escapeHtml(i.empresa_id != null ? nomeEmpItem(i.empresa_id) : '—')}</td><td>${escapeHtml(i.plano_de_contas_id != null ? nomePlItem(i.plano_de_contas_id) : '—')}</td>` : ''}${algumItemSetor ? `<td>${escapeHtml(i.setor_id != null ? nomeSetItem(i.setor_id) : '—')}</td>` : ''}<td class="num">${formatarMoeda(i.valor)}</td>${o.status === 'aceita' ? `<td>${t ? '#' + escapeHtml(t.codigo ?? t.id) + (t.data_pagamento ? ' · pago ' + formatarData(t.data_pagamento) : ' · em aberto') : '—'}</td>` : ''}</tr>`; }).join('')}
+          ${itens.map(i => { const t = titulos.get(i.titulo_id); return `<tr><td>${escapeHtml(i.pessoa ? (i.pessoa.codigo != null ? i.pessoa.codigo + ' — ' : '') + i.pessoa.nome : '#' + i.pessoa_id)}</td><td>${escapeHtml(i.descricao || '')}${i.vencimento && i.vencimento !== o.vencimento ? `<br><small style="color:var(--muted);">vence ${formatarData(i.vencimento)} (previsão do lançamento)</small>` : ''}</td><td>${escapeHtml(i.evento_codigo || o.evento_padrao || '—')}</td>${algumItemClass ? `<td>${escapeHtml(i.empresa_id != null ? nomeEmpItem(i.empresa_id) : '—')}</td><td>${escapeHtml(i.plano_de_contas_id != null ? nomePlItem(i.plano_de_contas_id) : '—')}</td>` : ''}${algumItemSetor ? `<td>${escapeHtml(i.setor_id != null ? nomeSetItem(i.setor_id) : '—')}</td>` : ''}<td class="num">${formatarMoeda(i.valor)}</td>${o.status === 'aceita' ? `<td>${t ? '#' + escapeHtml(t.codigo ?? t.id) + (t.data_pagamento ? ' · pago ' + formatarData(t.data_pagamento) : ' · em aberto') : '—'}</td>` : ''}</tr>`; }).join('')}
         </tbody></table></div>
         <div id="ordsRevisao"></div>
         ${o.status === 'enviada' ? `<h4 style="font-size:.88rem; margin:14px 0 6px;">Classificação dos títulos (rateio 100%)${definida ? ' <span style="font-weight:400; color:var(--muted);">— definida no recibo do Staff; é só conferir e aceitar</span>' : ''}</h4>
@@ -1823,7 +1828,7 @@
         ${itensClass ? '<p class="ext-nota" style="margin-top:6px;">A <strong>empresa</strong> e o <strong>plano de contas</strong> de cada título já vêm definidos pelo Staff em cada lançamento (veja a tabela acima); aqui só confira ' + (itensSetor ? 'a conta de pagamento (o <strong>setor</strong> também já vem em cada item)' : 'o setor e a conta de pagamento') + '.</p>' : '<p class="ext-nota" style="margin-top:6px;">As escolhas ficam lembradas para as próximas ordens deste tipo.</p>'}` : ''}`;
       revEstado.ords = null;
       if(o.status === 'enviada') revMontar('ords', document.getElementById('ordsRevisao'), itens.map(i => ({ chave: `ordem:${o.numero}:${i.id}`,
-        rotulo: i.pessoa ? (i.pessoa.codigo != null ? i.pessoa.codigo + ' — ' : '') + i.pessoa.nome : '#' + i.pessoa_id, sub: i.descricao || '', vencimento: o.vencimento, valor: Number(i.valor), idContaPrevista: null })),
+        rotulo: i.pessoa ? (i.pessoa.codigo != null ? i.pessoa.codigo + ' — ' : '') + i.pessoa.nome : '#' + i.pessoa_id, sub: i.descricao || '', vencimento: i.vencimento || o.vencimento, valor: Number(i.valor), idContaPrevista: null })),
         () => (document.getElementById('ords_conta') || {}).value);
       const acoes = document.getElementById('ordsAcoes');
       acoes.innerHTML = o.status === 'enviada' ? `<button class="btn-novo" id="ordsAceitar" ${semEvento ? 'disabled' : ''}>Aceitar e gerar ${itens.length} título(s)</button>`
@@ -1839,7 +1844,7 @@
     if((!set && !isetor) || !con || (!ic && (!emp || !pla))){ alert(ic ? (isetor ? 'Escolha a conta de pagamento.' : 'Escolha o setor e a conta de pagamento.') : 'Escolha empresa, setor, plano de contas e a conta de pagamento.'); return; }
     const rev = revColetar('ords');
     if(rev.erro){ alert(rev.erro); return; }
-    if(!confirm(`Aceitar a ordem #${o.numero} e gerar ${qtd} título(s) a pagar (${formatarMoeda(o.total)}), vencendo em ${formatarData(o.vencimento)}?` + revTextoConfirmacao(rev))) return;
+    if(!confirm(`Aceitar a ordem #${o.numero} e gerar ${qtd} título(s) a pagar (${formatarMoeda(o.total)}), ${(() => { const vs = [...new Set(((revEstado.ords && revEstado.ords.linhas) || []).map(l => l.vencimento).filter(Boolean))].sort(); return vs.length > 1 ? 'cada um com o seu vencimento previsto (de ' + formatarData(vs[0]) + ' a ' + formatarData(vs[vs.length - 1]) + ')' : 'vencendo em ' + formatarData(vs[0] || o.vencimento); })()}?` + revTextoConfirmacao(rev))) return;
     const btn = document.getElementById('ordsAceitar'); btn.disabled = true; btn.textContent = 'Gerando…';
     try{
       const args = { p_unidade: agenciaId, p_ordem: o.id, p_empresa: emp ? Number(emp) : null, p_setor: set ? Number(set) : null, p_plano: pla ? Number(pla) : null, p_conta: Number(con) };
@@ -2745,6 +2750,71 @@
     catch(e){ let h = 5381; for(let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return 'h' + (h >>> 0).toString(16) + s.length; }
   }
 
+  // ---------------- CONTA DA CONCILIAÇÃO com PESQUISA por nome ou código (12/12/2026) ----------------
+  // O <select id="concConta"> continua existindo (escondido): é ele que guarda o valor e dispara o «change»; o campo de texto só escolhe nele.
+  const CONC_LIMITE_CONTAS = 10;
+  let concContaMarcada = 0;   // item destacado na lista (setas do teclado)
+  const concRotuloConta = (c) => (c.codigo != null && c.codigo !== '' ? c.codigo + ' — ' : '') + c.nome;
+  function concContasQueCasam(termo){
+    const t = concNorm(String(termo || '').replace(/—/g, ' '));
+    const base = todasContas.slice().sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt-BR'));
+    if(!t) return base;
+    const palavras = t.split(' ');
+    // 1º o código exato, depois código que começa com o digitado, por último o nome (todas as palavras, em qualquer ordem)
+    const peso = (c) => { const cod = concNorm(c.codigo), texto = cod + ' ' + concNorm(c.nome);
+      if(cod === t) return 0;
+      if(/^\d+$/.test(t) && cod.startsWith(t)) return 1;
+      return palavras.every(p => texto.includes(p)) ? 2 : 9; };
+    return base.map(c => ({ c, p: peso(c) })).filter(x => x.p < 9).sort((a, b) => a.p - b.p).map(x => x.c);
+  }
+  function concMostrarContaNoCampo(){
+    const inp = document.getElementById('concContaBusca'), id = document.getElementById('concConta').value;
+    const c = todasContas.find(x => String(x.id) === id);
+    inp.value = c ? concRotuloConta(c) : '';
+  }
+  function concFecharListaContas(){ const l = document.getElementById('concContaLista'); l.classList.remove('show'); l.innerHTML = ''; }
+  function concAbrirListaContas(termo){
+    const lista = document.getElementById('concContaLista'), todas = concContasQueCasam(termo), itens = todas.slice(0, CONC_LIMITE_CONTAS);
+    concContaMarcada = 0;
+    lista.innerHTML = !itens.length ? '<div class="sugestao-autocomplete-vazia">Nenhuma conta encontrada.</div>'
+      : itens.map((c, i) => `<div class="sugestao-autocomplete" data-conta="${c.id}"${i === 0 ? ' style="background:var(--brand-soft);"' : ''}>${escapeHtml(concRotuloConta(c))}</div>`).join('')
+        + (todas.length > itens.length ? `<div class="sugestao-autocomplete-vazia">Mostrando ${itens.length} de ${todas.length} — digite o nome ou o código.</div>` : '');
+    lista.classList.add('show');
+  }
+  function concEscolherConta(id){
+    const sel = document.getElementById('concConta'), c = todasContas.find(x => String(x.id) === String(id)); if(!c) return;
+    if(![...sel.options].some(o => o.value === String(c.id))) sel.add(new Option(concRotuloConta(c), c.id));   // conta cadastrada depois de a tela abrir
+    const mudou = sel.value !== String(c.id);
+    sel.value = String(c.id);
+    concMostrarContaNoCampo(); concFecharListaContas();
+    if(mudou) sel.dispatchEvent(new Event('change'));
+  }
+  function concLigarBuscaConta(){
+    const inp = document.getElementById('concContaBusca'), lista = document.getElementById('concContaLista');
+    const aoEntrar = () => { if(!inp.value.trim()) concAbrirListaContas(''); else inp.select(); };   // campo preenchido: seleciona o texto (digitar já substitui)
+    inp.addEventListener('focus', aoEntrar);
+    inp.addEventListener('click', () => { if(!inp.value.trim()) concAbrirListaContas(''); else inp.select(); });   // o clique desfaria a seleção feita no foco
+    inp.addEventListener('input', () => concAbrirListaContas(inp.value));
+    inp.addEventListener('blur', () => setTimeout(() => { if(document.activeElement !== inp){ concFecharListaContas(); concMostrarContaNoCampo(); } }, 200));
+    inp.addEventListener('keydown', (ev) => {
+      const itens = [...lista.querySelectorAll('[data-conta]')];
+      if(ev.key === 'Escape'){ concFecharListaContas(); concMostrarContaNoCampo(); return; }
+      if(!itens.length) return;
+      if(ev.key === 'ArrowDown' || ev.key === 'ArrowUp'){
+        ev.preventDefault(); concContaMarcada = (concContaMarcada + (ev.key === 'ArrowDown' ? 1 : -1) + itens.length) % itens.length;
+        itens.forEach((el, i) => el.style.background = i === concContaMarcada ? 'var(--brand-soft)' : '');
+        itens[concContaMarcada].scrollIntoView({ block: 'nearest' });
+      } else if(ev.key === 'Enter'){ ev.preventDefault(); concEscolherConta(itens[concContaMarcada].dataset.conta); inp.blur(); }
+    });
+    lista.addEventListener('mousedown', (ev) => {
+      ev.preventDefault();   // antes do blur do campo
+      const el = ev.target.closest('[data-conta]'); if(el){ concEscolherConta(el.dataset.conta); inp.blur(); }
+    });
+    const limpar = document.getElementById('concContaLimpar');
+    limpar.addEventListener('mousedown', (ev) => ev.preventDefault());
+    limpar.addEventListener('click', () => { inp.value = ''; inp.focus(); concAbrirListaContas(''); });
+  }
+
   // ---------------- início / filtros ----------------
   async function iniciarConciliacao(){
     if(!concEstado.iniciado){
@@ -2754,6 +2824,7 @@
       let guardada = ''; try { guardada = localStorage.getItem('fin_conc_conta_v1') || ''; } catch(e){ /* sem localStorage */ }
       if(guardada && todasContas.some(c => String(c.id) === guardada)) sel.value = guardada;
       concEstado.contaId = sel.value;
+      concMostrarContaNoCampo();
       const hoje = new Date();
       document.getElementById('concDe').value = extDataISO(new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1));
       document.getElementById('concAte').value = extDataISO(hoje);
@@ -3916,6 +3987,7 @@ Cadastre em Cadastros → Contas Correntes (campo «Empresa titular da conta»).
     document.getElementById('modalConcRegra').classList.remove('show'); await concAposAlterarRegras();
   }
 
+  concLigarBuscaConta();
   document.getElementById('concConta').addEventListener('change', () => { concEstado.selE.clear(); concEstado.selM.clear(); concEstado.selT.clear(); concEstado.previa = null; concLerFiltros(); concRender(); });
   aoConfirmarData(document.getElementById('concDe'), () => { concLerFiltros(); concRender(); });
   aoConfirmarData(document.getElementById('concAte'), () => { concLerFiltros(); concRender(); });
@@ -3942,7 +4014,7 @@ Cadastre em Cadastros → Contas Correntes (campo «Empresa titular da conta»).
   // =================================================================
   const AJUDA_FINANCEIRO = {
     titulo: 'Financeiro — Títulos, Contas e Rateio',
-    ultimaRevisao: '09/12/2026',   // conciliação: botão Conciliar flutuante, corrigir conta/data do lançamento, duplo clique na regra (09/12/2026);   // protocolo do Estoque só como comprovação de recebimento quando o financeiro direto está ligado (08/12/2026); revisar valor e quitar no aceite do protocolo e da ordem do Staff (02/12/2026); boleto unido no aceite do protocolo (02/12/2026); busca na aba Cadastros (30/11/2026); botão Sincronizar dados (27/11/2026);   // datas da conciliação aplicam ao sair do campo/Enter (25/11/2026); regras de conciliação por conta (25/11/2026); aceite de ordem com empresa/plano por item (24/11/2026)
+    ultimaRevisao: '12/12/2026',   // conta da conciliação com pesquisa por nome/código; conciliação: botão Conciliar flutuante, corrigir conta/data do lançamento, duplo clique na regra (09/12/2026);   // protocolo do Estoque só como comprovação de recebimento quando o financeiro direto está ligado (08/12/2026); revisar valor e quitar no aceite do protocolo e da ordem do Staff (02/12/2026); boleto unido no aceite do protocolo (02/12/2026); busca na aba Cadastros (30/11/2026); botão Sincronizar dados (27/11/2026);   // datas da conciliação aplicam ao sair do campo/Enter (25/11/2026); regras de conciliação por conta (25/11/2026); aceite de ordem com empresa/plano por item (24/11/2026)
     secoes: [
       { id: 'dashboard', titulo: 'Dashboard', corpo: `
         <p>Visão geral do contas a pagar e a receber da unidade, no mesmo estilo do painel do
@@ -4093,7 +4165,7 @@ Cadastre em Cadastros → Contas Correntes (campo «Empresa titular da conta»).
       ` },
       { id: 'conciliacao', titulo: 'Conciliação bancária', corpo: `
         <p>Confere o <strong>extrato do banco</strong> com o que foi pago/recebido na Movimentação de Contas, por um <strong>código de conciliação</strong> sequencial.
-        Escolha a conta do banco no topo e siga as etapas:</p>
+        Escolha a conta do banco no topo — digite parte do <strong>nome</strong> ou o <strong>código</strong> da conta (Enter pega o primeiro resultado; o ✕ limpa para trocar) — e siga as etapas:</p>
         <ul>
           <li><strong>1 · Importar extrato</strong> (o mesmo período em <strong>outro formato</strong> — por exemplo o Itaú em .txt já importado e agora o .ofx — é reconhecido por <strong>mesmo dia e mesmo valor</strong> e não duplica; dá para desligar essa opção na tela): escolha o arquivo do banco — Bradesco (.csv), Itaú (.txt), Sicoob (.xlsx) ou OFX (o formato é detectado sozinho). Aparece uma prévia com o que é novo e o que já foi importado
           (linha igual — mesma data, histórico, documento e valor — não duplica; dá para importar de novo um período que se sobrepõe). Linhas de saldo e lançamentos futuros são ignorados.</li>
